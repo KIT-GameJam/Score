@@ -13,7 +13,7 @@ def main():
     for path in [
         *ROOT.glob("*.md"),
         *(ROOT / "docs").rglob("*.md"),
-        *(ROOT / "integrations").glob("*.md"),
+        *(ROOT / "integrations").rglob("*.md"),
         *(ROOT / "frontend").glob("*.md"),
     ]:
         source = path.read_text(encoding="utf-8")

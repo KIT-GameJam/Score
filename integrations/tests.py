@@ -2,9 +2,9 @@ import asyncio
 import os
 import subprocess
 import sys
+from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from types import ModuleType
 from unittest.mock import patch
 
 from django.test import LiveServerTestCase, SimpleTestCase, override_settings
@@ -79,15 +79,16 @@ class GameServer(LiveServerTestCase):
 class PythonClientTests(GameServer):
     def setUp(self):
         super().setUp()
-        filename, source = render_client("python", self.api_base)
-        self.source = source
-        self.score = ModuleType("score_client")
-        exec(compile(source, filename, "exec"), vars(self.score))
+        filename, self.source = render_client("python", self.api_base)
+        self.project = Path(self.enterContext(TemporaryDirectory()))
+        path = self.project / filename
+        path.write_text(self.source, encoding="utf-8")
+        spec = spec_from_file_location("score_client", path)
+        self.score = module_from_spec(spec)
+        spec.loader.exec_module(self.score)
         self.enterContext(patch.dict(os.environ, SCORE_API_KEY=self.key))
 
     def test_commented_demo_runs_as_a_script_and_rechecks_a_replacement_name(self):
-        project = Path(self.enterContext(TemporaryDirectory()))
-        (project / "score.py").write_text(self.source, encoding="utf-8")
         # Copy the example verbatim, removing only the outer comment marks.
         start = self.source.index("# import asyncio")
         end = self.source.index("\n", self.source.index("# asyncio.run(example())"))
@@ -95,12 +96,13 @@ class PythonClientTests(GameServer):
             line.removeprefix("#").removeprefix(" ")
             for line in self.source[start:end].splitlines()
         )
-        (project / "demo.py").write_text(demo, encoding="utf-8")
+        (self.project / "demo.py").write_text(demo, encoding="utf-8")
 
         def play(answers):
             run = subprocess.run(
                 [sys.executable, "demo.py"],
-                cwd=project,
+                cwd=self.project,
+                check=False,  # Report stderr on a nonzero exit.
                 input=answers,
                 capture_output=True,
                 text=True,

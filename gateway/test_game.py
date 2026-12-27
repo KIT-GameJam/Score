@@ -54,13 +54,13 @@ class GameAPITests(TestCase):
     def test_lookup_confirm_retry_and_progress(self):
         unknown = self.get("player?name=Alex")
         self.assert_cors(unknown)
-        expected = dict(
-            name="ALEX",
-            exists_in_jam=False,
-            played_this_game=False,
-            progress=None,
-            highscore=None,
-        )
+        expected = {
+            "name": "ALEX",
+            "exists_in_jam": False,
+            "played_this_game": False,
+            "progress": None,
+            "highscore": None,
+        }
         self.assertEqual(unknown.json(), expected)
         self.assertFalse(Player.objects.exists())
         known = dict(expected, exists_in_jam=True, played_this_game=True, progress=0)
