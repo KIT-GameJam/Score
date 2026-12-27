@@ -7,8 +7,9 @@ directly with the separate game API.
 ## Local development
 
 Start Django on port 8000 using the [project setup](../README.md). In this
-directory use Node.js 24.15 or later in the 24.x line and the pnpm version
-pinned in [package.json](package.json). Run these commands in a second terminal.
+directory use Node.js 26.x and the pnpm version pinned in
+[package.json](package.json). Node.js 24.x from 24.15 onward also works.
+Run these commands in a second terminal.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -30,6 +31,11 @@ successful result on screen until the next successful refresh. A removed page
 clears its results.
 
 ## Checks
+
+Angular 22 requires TypeScript 6.0.x. When upgrading Angular, check its
+[compatibility table](https://angular.dev/reference/versions) and update
+the TypeScript range and [Dependabot rule](../.github/dependabot.yml)
+together.
 
 ```sh
 pnpm typecheck
