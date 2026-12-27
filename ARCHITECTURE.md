@@ -4,6 +4,10 @@ This is a proposed design for the [product concept](CONCEPT.md). It describes
 the intended system. The [specifications](docs/specs/README.md) define the
 behaviors to test as implementation proceeds.
 
+During **0.1.0**, breaking changes are allowed across the schema, API and
+generated files. Target fresh databases without maintaining upgrade migrations.
+Use Django's built-in schema setup for authentication, sessions and admin.
+
 ## Deployment and request routing
 
 Use one Linux server running Docker Compose. Caddy terminates HTTPS, serves
@@ -37,7 +41,7 @@ same service directly without an HTTP call to the game API.
 | Game key | Resolves to one registration and development or production |
 | Player | Unique uppercase name within a jam and environment |
 | Participation | One record per player and game in the same jam and environment |
-| Achievement | Definition belonging to one game |
+| Achievement | Stable identifier unique within a game, separate from display text |
 | Unlock | Unique pair of participation and achievement from that game |
 | Moderation action | Actor, scope and enough information to undo the change |
 
@@ -46,8 +50,9 @@ and converts ASCII letters to uppercase before every lookup or write.
 PostgreSQL enforces the stored format and uniqueness within the jam and
 environment.
 
-Keep the confirmation state, best progress and optional personal best on
-the participation record. Enforce uniqueness and the 0–100 progress range
+Create participation explicitly or atomically with the first accepted result.
+Store best progress and an optional integer personal best on the participation
+record. Enforce uniqueness and the 0–100 progress range
 in PostgreSQL. Apply updates atomically so concurrent requests cannot lower
 progress, replace a better result or award an achievement twice.
 
@@ -57,11 +62,15 @@ environment from the key on every game request.
 
 ## Read and update strategy
 
-Calculate standings and achievement rarity from current eligible records.
+Use soft deletion with an audit log for reversible moderation. Share the
+active-record filters across game reads, player pages, standings and exports.
+Compute competition ranks from score values alone, then order tied names
+for display. Calculate rarity from distinct participating names per game.
 At the expected scale of up to 40 games, start with indexed PostgreSQL
 queries and poll visible leaderboards about every three seconds. Measure
 before adding caching or push notifications. The public website uses only
-production data.
+production data. Localize the public site and dashboard in English and
+German. Keep API values and identifiers independent of display language.
 
 ## Development and verification
 

@@ -12,6 +12,12 @@ accepted value per player and game. Sum those values across the jam to rank
 players, highest total first. Each game contributes at most 100 points.
 A player with 100% in each of 40 games has 4,000 points.
 
+## Ranking
+
+Use competition ranking on both jam and game leaderboards. Rank equals one
+plus the number of players with a strictly better value. Sort tied names
+alphabetically for stable display without changing their rank.
+
 ## Personal best
 
 Each game has one high-score board. Store only the best value per name.
@@ -23,33 +29,36 @@ display format, numeric scale and default direction. The owner can override
 the direction independently. Use the effective direction for both accepting
 a new best and sorting the leaderboard.
 
-| Unit or preset | Example display | Proposed default |
-| --- | --- | --- |
-| Points | 12,500 pts | Higher |
-| Time | 01:23.456 | Lower |
-| Survival time | 04:32.100 | Higher |
-| Distance, longest | 125.50 m | Higher |
-| Distance, shortest | 3.20 m | Lower |
-| Percentage | 98.50% | Higher |
-| Count | 42 | Higher |
-| Currency | 12.50 | Higher |
+Submit, store and compare integers. Convert to localized display values
+only when rendering. The following scales are proposed for the first clients.
 
-These examples describe display only. Decide the numeric precision, wire
-format and currency label before finalizing clients. Changing direction
-after play cannot recover discarded results. A proposed safeguard is to
-require an explicit reset before changing how existing values are compared.
+| Unit | Integer unit | Input | English display | Default |
+| --- | --- | ---: | --- | --- |
+| Points | Point | 12500 | 12,500 pts | Higher |
+| Time | Millisecond | 83456 | 01:23.456 | Lower |
+| Survival time | Millisecond | 272100 | 04:32.100 | Higher |
+| Distance, longest | Centimetre | 12550 | 125.50 m | Higher |
+| Distance, shortest | Centimetre | 320 | 3.20 m | Lower |
+| Percentage | Hundredth of a percent | 9850 | 98.50% | Higher |
+| Count | Item | 42 | 42 | Higher |
+| Currency | Hundredth of a currency unit | 1250 | 12.50 | Higher |
+
+The percentage preset is independent of whole-number jam progress.
+Once a best exists, block changes to the unit or direction until the
+affected high-score board is explicitly reset. Check both environments
+when the setting is shared. Keep participation, progress and unlocks intact.
 
 ## Achievements
 
-Each game defines achievements with a name and description. An unlock is
+Each game defines achievements with a stable developer-supplied identifier
+such as `first_win`, a display name and a description. An unlock is
 boolean and permanent under normal play. Rarity is shown as the percentage
 of distinct confirmed names in this game that unlocked the achievement.
 With no confirmed players, display an unavailable value rather than divide
 by zero.
 
-Keep unlocks independent of progress. A separate achievement score may later
-contribute up to 100 additional points per game. Its formula and cap remain
-open. Do not mix it into the progress leaderboard.
+Show unlocks on [player pages](06-public-site.md) and rarity on game pages.
+Defer achievement points. Unlocks have no effect on standings.
 
 ## Acceptance checks
 
@@ -59,3 +68,6 @@ open. Do not mix it into the progress leaderboard.
 - [ ] For submitted values 23, 17 and 21, the higher-wins board retains 23 and the lower-wins board retains 17.
 - [ ] A direction override changes both comparison and display order. Adding a display unit requires no change to the comparison logic.
 - [ ] A repeated unlock counts once. Five unlocks among 20 confirmed names show 25%, independent of other games and environments.
+- [ ] Scores of 100, 90, 90 and 80 rank 1, 2, 2 and 4 when higher wins. Times of 10, 20, 20 and 30 receive those same ranks when lower wins.
+- [ ] A fractional high score fails validation. An integer zero is distinct from a missing result.
+- [ ] Changing a populated board's unit or direction fails until reset. The reset preserves progress and unlocks.

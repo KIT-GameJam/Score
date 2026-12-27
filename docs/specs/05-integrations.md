@@ -21,6 +21,8 @@ A small HTML test page can exercise the browser contract independently.
 
 Adapt this optional interaction to the engine using the [name and
 participation rules](02-players.md). Let the game control the prompts.
+Games can also skip explicit confirmation and submit a result directly.
+Explain integer scales and use stable achievement IDs in the generated file.
 
 ```text
 Repeat
@@ -34,9 +36,9 @@ Repeat
         Recommend a different name and offer to change it, leave or continue
         If changing the name, restart the loop
         If leaving, exit without recording participation
-    Confirm participation for the accepted name
-    On success, enable online scoring and exit the loop
-    On failure, retry confirmation or continue offline
+    If the game records participation immediately, confirm the accepted name
+    Otherwise the first accepted result will confirm the name
+    Exit the loop
 ```
 
 ## Web and network behavior
@@ -61,3 +63,4 @@ Bound retries, report failures and keep the game playable during outages.
 - [ ] A development build can confirm participation and submit progress from a different HTTPS origin and an itch.io iframe.
 - [ ] Verify Godot GDScript and Unity browser exports can read successful responses, invalid-key errors and HTTP 429 responses.
 - [ ] A timeout never blocks gameplay. Retrying a submission leaves the same result.
+- [ ] A generated client can submit integer results and unlock an achievement by ID without calling confirm first.

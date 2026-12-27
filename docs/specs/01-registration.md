@@ -11,6 +11,10 @@ The dashboard lets owners configure their game, achievements, high-score
 unit and sorting direction. It offers [integration downloads](05-integrations.md)
 and two game keys using the same API.
 
+Each achievement has a developer-defined identifier unique within the
+game. Display text can change without invalidating existing clients. Follow
+the [scoring rules](03-scoring.md) when changing units or direction.
+
 | Key | Data visibility | Who can reset results |
 | --- | --- | --- |
 | Development | Isolated test data, excluded from public pages | Owner or global administrator |
@@ -25,6 +29,7 @@ deleting results.
 - [ ] A signed-in developer can register immediately. A second registration by the same developer in the same jam fails.
 - [ ] The same developer can reuse a game title in another jam with independent keys and results.
 - [ ] Another developer cannot change the game's settings, view its keys or reset its test data.
+- [ ] An owner can edit achievement text while keeping the same identifier. Duplicate identifiers in one game are rejected.
 - [ ] Switching keys changes the data environment without changing the API URL.
 - [ ] Resetting development data leaves production progress, personal bests, unlocks and rarity untouched.
 - [ ] Registration and scoring continue independently of physical sites and submission deadlines.

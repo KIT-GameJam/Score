@@ -2,6 +2,10 @@
 
 [Concept](../../CONCEPT.md) · [Proposed architecture](../../ARCHITECTURE.md)
 
+**Current version · 0.1.0.** Breaking changes are allowed. Development
+starts from a fresh database. No upgrade migrations or backward compatibility
+with previous builds are required at this stage.
+
 Each file covers a feature that can be tracked independently on GitHub.
 Use its stable ID and title in issues, link back to the file, and copy the
 relevant acceptance checks into smaller tasks. The checkboxes describe
@@ -25,11 +29,10 @@ progress from an embedded game. This tests browser compatibility early.
 
 | Topic | Current position |
 | --- | --- |
-| [Unconfirmed submissions](04-game-api.md) | Proposed default is to require confirmation before recording results. |
-| [Units](03-scoring.md) | Set wire precision and currency display. Decide how configuration changes affect existing bests. |
-| [Achievement points](03-scoring.md) | Keep separate from progress. Formula and possible second 100-point cap remain open. |
-| [Operations](07-moderation.md) | Decide export format and how to reconcile activity after a reset. |
+| Project | Choose the final name and open-source licensing terms, including redistribution of generated clients. |
+| [Units](03-scoring.md) | Confirm the proposed integer scales and currency display. |
+| [Operations](07-moderation.md) | Decide how to reconcile activity or unit changes after a reset. |
 
 Possible later additions include itch.io jam membership checks, game discovery,
-team access, achievement icons and a moderation-only jam closure. None is a
+team access, achievement points, icons and a moderation-only jam closure. None is a
 prerequisite for the first playable integration.

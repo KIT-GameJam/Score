@@ -21,7 +21,7 @@ already converted the input. Return player names in uppercase.
 | `GET /v1/player?name=ALEX` | Name | Read jam existence, previous play, current progress and personal best without writing |
 | `POST /v1/player/confirm` | Name | Confirm participation in this game, including at zero progress |
 | `POST /v1/progress` | Name, absolute progress | Keep the highest whole percentage |
-| `POST /v1/highscore` | Name, value | Keep the better value using the configured direction |
+| `POST /v1/highscore` | Name, integer in the configured unit | Keep the better value using the configured direction |
 | `POST /v1/achievement` | Name, achievement identifier | Unlock once |
 | `GET /v1/achievements` | None | List the game's achievement definitions |
 | `GET /v1/leaderboard` | None | Read the game's ordered personal bests |
@@ -43,7 +43,7 @@ elsewhere in the jam and has yet to play the current game.
 
 ### Example progress request and response
 
-After confirming the name, send the new absolute value.
+Send the new absolute value. A separate confirmation request is optional.
 
 ```json
 { "name": "ALEX", "progress": 75 }
@@ -55,10 +55,24 @@ If the previous value was 80, the request succeeds and returns the retained valu
 { "updated": false, "progress": 80 }
 ```
 
-**Open decision.** Require explicit confirmation before the first result,
-or allow a result to confirm participation implicitly. The proposed default
-is explicit confirmation so that a game can resolve a name collision before
-writing anything. Generated clients should always confirm first.
+### First results and compatibility
+
+Any first accepted result also confirms participation. This includes zero
+progress, an integer high score and an unlock by developer-defined ID.
+Reject unknown IDs and invalid values before recording any participation.
+For example, the following requests can each be the first call for a name.
+
+```json
+{ "name": "ALEX", "value": 83456 }
+```
+
+```json
+{ "name": "ALEX", "achievement": "first_win" }
+```
+
+During 0.1.0, `/v1/` is a draft URL prefix. Breaking changes are allowed.
+Update examples, generated files and tests together whenever the contract
+changes. Developers may need to download a new integration file.
 
 ## Acceptance checks
 
@@ -69,3 +83,5 @@ writing anything. Generated clients should always confirm first.
 - [ ] A key cannot unlock an achievement belonging to another game, reset results or change settings.
 - [ ] Exceeding the rate limit returns HTTP 429. Validation, authentication and rate-limit errors are readable by browser games.
 - [ ] Normal play and website administration use separate routes and authentication mechanisms.
+- [ ] Each result endpoint accepts a first valid write without a confirmation call. A rejected first write leaves lookup flags unchanged.
+- [ ] Achievement lookup uses the stable identifier after a display name change. Neither interface language affects the JSON contract.

@@ -1,5 +1,8 @@
 # Score
 
+Score is the working title for an open-source project. The final name and
+license are still to be chosen.
+
 Score lets game jam developers add leaderboards and achievements to their
 games. Players enter an arcade-style name, compete in individual games and
 earn points toward a shared leaderboard for the jam. Score ranks players.
@@ -46,8 +49,9 @@ an independent record.
 
 If a player says this is their first time but the name has already played
 this game, the game should suggest a different name. The player can still
-choose to share the existing record. The game confirms participation after
-the player chooses. Looking up a name never counts as playing.
+choose to share the existing record. The game can explicitly confirm the
+name, even at zero progress. Otherwise the first accepted result records
+participation. Looking up a name never counts as playing.
 
 ## Scoring and leaderboards
 
@@ -57,6 +61,7 @@ Games submit **progress** as an absolute whole percentage from 0 to 100.
 Each game contributes its highest reported progress per name to the jam
 leaderboard. Lower or equal submissions leave it unchanged. The jam total
 is the sum across games and can exceed 100.
+Both jam and game leaderboards share ranks for ties, for example 1, 2, 2, 4.
 
 For example, if `ALEX` reaches 60% in one game and 35% in another, the
 jam total is 95. A later submission of 40 from the first game leaves the total
@@ -64,16 +69,15 @@ at 95. A submission of 80 raises it to 115.
 
 ### Achievements
 
-An achievement has a name and a description. Each player either has it or
-doesn't. Awarding it again has no effect. Icons may come later.
+An achievement has a stable, developer-defined identifier such as `first_win`,
+a display name and a description. Awarding it again has no effect.
 
 For each achievement, the server shows the percentage of that game's confirmed
 players who earned it. If 5 of the game's 20 confirmed names earned it,
 the unlock rate is 25%, regardless of how many people played other jam games.
 
-The current proposal is to track achievement points separately from the jam
-score. How to award those points and whether each game can contribute up to
-another 100 points remain open.
+Players can see their unlocks on their jam-specific player page. Achievements
+award no points in the first release. Scoring and icons are deferred.
 
 ### Per-game high scores
 
@@ -81,10 +85,12 @@ Each game has one leaderboard in its own units, independent of the 100-point
 jam contribution. Only the personal best for each name is stored. There are
 no separate boards for levels or difficulty settings.
 
+Games submit integers in the smallest supported unit, such as milliseconds.
 Developers choose a display unit with a default ranking direction and can
 override it. Initial units include points, time, survival time, distance
 (longest or shortest), percentage, count and currency. The unit list is
-designed to grow.
+designed to grow. Changing units or direction after submissions requires
+resetting the affected high-score board first.
 
 ## Game API
 
@@ -111,17 +117,21 @@ show how to check for previous play before confirming a name.
 
 ## Public website
 
-Visitors can browse a jam's games, view the jam leaderboard and see each
-game's leaderboard and achievement statistics. Leaderboards refresh
-automatically, initially about every three seconds. The site has no player
-profiles, presentation mode, external game links or screenshots.
+Visitors can browse a jam's games, view standings and inspect achievement
+rarity. Selecting a name opens its player page for that jam, with the total,
+progress per game, personal bests and earned achievements. Leaderboards
+refresh automatically about every three seconds.
+
+The public site and developer dashboard support English and German. Use
+itch.io as a reference for simple navigation, clear text and compact lists.
+Presentation mode, external game links and screenshots are out of scope.
 
 ## Administration and moderation
 
 One group of administrators manages all jams. Administrators can create jams,
 audit all records, remove entries for moderation and reset a game's results.
-Moderation actions must be reversible, including resets. Keep the controls
-simple. Data exports would be useful, with the format still to be decided.
+Use soft deletion and an audit log so administrators can reverse removals
+and resets. Administrators can export data in CSV and JSON.
 
 ## Hosting and scale
 
