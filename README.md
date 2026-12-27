@@ -46,7 +46,8 @@ separately. There is no upgrade path from the previous admin skeleton.
 
 ### Start the website
 
-Use Node.js 24.15 or later in the 24.x line. In a separate terminal run
+Use Node.js 26.x to match the Docker build. Node.js 24.x from 24.15
+onward also works for local development. In a separate terminal run
 
 ```sh
 cd frontend

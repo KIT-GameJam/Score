@@ -16,6 +16,13 @@ updates:
     directory: /frontend
     schedule:
       interval: weekly
+    # Angular 22's compiler requires TypeScript 6.0.x. Revisit this rule
+    # when upgrading Angular. Keep compatible patches in the frontend group.
+    ignore:
+      - dependency-name: typescript
+        update-types:
+          - "version-update:semver-minor"
+          - "version-update:semver-major"
     groups:
       frontend:
         patterns: ["*"]
@@ -27,9 +34,13 @@ updates:
       actions:
         patterns: ["*"]
   - package-ecosystem: pip
-    directory: /
+    directories:
+      - /
+      - /tests/browser
     schedule:
       interval: weekly
     groups:
       python:
         patterns: ["*"]
+        # A lint or browser tool change should not block a server update.
+        exclude-patterns: ["ruff", "playwright"]
