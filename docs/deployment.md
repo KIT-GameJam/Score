@@ -1,9 +1,13 @@
 # Deploy Score on one Linux server
 
-The [Compose project](../compose.yaml) runs PostgreSQL 17, a one-shot
+The [Compose project](../compose.yaml) runs PostgreSQL 19, a one-shot
 schema setup job, Gunicorn and Caddy. Caddy serves the compiled Angular
 site and forwards the website API, admin and game API to Django. Only
 Caddy publishes ports. Both hosts use the same server.
+
+**Existing PostgreSQL 17 installation?** Read the
+[upgrade steps](#moving-from-postgresql-17) before starting this revision.
+The new database starts empty unless you restore a backup.
 
 ## First start
 
@@ -92,7 +96,7 @@ admin and key-authenticated games continue to work.
 ## Updates and recovery
 
 Back up `.env` and database contents securely before replacing images.
-For a [PostgreSQL custom-format backup](https://www.postgresql.org/docs/17/app-pgdump.html),
+For a [PostgreSQL custom-format backup](https://www.postgresql.org/docs/19/app-pgdump.html),
 use a private directory outside the checkout. For example, on the host run
 
 ```sh
@@ -117,3 +121,64 @@ If startup fails, inspect `docker compose ps -a` and
 `docker compose logs --tail 100 migrate app proxy db`. Avoid publishing
 raw logs. Keep the previous revision and its matching backup until the
 new version has been verified.
+
+## Moving from PostgreSQL 17
+
+The [PostgreSQL image](https://hub.docker.com/_/postgres) now uses a
+versioned data directory under `/var/lib/postgresql`. Compose mounts
+`postgres19_data` there and leaves the previous `postgres_data` volume
+untouched. Never point PostgreSQL 19 at the old data directory.
+
+For a fresh 0.1.0 installation, follow [First start](#first-start). To
+keep results from the same Score schema, use a
+[logical backup and restore](https://www.postgresql.org/docs/19/upgrading.html).
+Test with a copy first. Stop if any command fails.
+
+1. With the **old checkout** and PostgreSQL 17 running, stop writes and
+   make a private backup. Save the old revision and `.env` separately.
+   Record the two counts printed below for comparison after the restore.
+
+```sh
+dump="$HOME/score-pg17-$(date -u +%Y%m%dT%H%M%SZ).dump"
+(
+  set -euC
+  umask 077
+  docker compose stop proxy
+  docker compose exec -T app python manage.py shell -c 'from jams.models import Game, Participation; print(Game.objects.count(), Participation.objects.count())'
+  docker compose stop app
+  docker compose exec -T db pg_dump -U score -d score -Fc > "$dump"
+  docker compose exec -T db pg_restore --list < "$dump" > /dev/null
+  docker compose stop db
+)
+```
+
+2. Check out the new revision. Keep the same Compose project and `.env`.
+   In the same shell, start **only the database**. The empty database
+   check below stops the restore if there are already tables. Investigate
+   any failure before proceeding.
+
+```sh
+(
+  set -eu
+  docker compose up --wait --wait-timeout 120 db
+  tables=$(docker compose exec -T db psql -U score -d score -Atc "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'")
+  test "$tables" = 0
+  docker compose exec -T db pg_restore -U score -d score --exit-on-error --single-transaction < "$dump"
+  docker compose up --build --wait --wait-timeout 180 app
+  docker compose exec -T app python manage.py check --deploy --fail-level WARNING
+  docker compose exec -T app python manage.py shell -c 'from jams.models import Game, Participation; print(Game.objects.count(), Participation.objects.count())'
+)
+```
+
+3. Check that the restore and deployment check succeeded. Compare both
+   counts with step 1. Only reopen traffic once both counts match.
+
+```sh
+docker compose up --build --wait --wait-timeout 180 proxy
+```
+
+Keep both volumes and the backup until verification is complete. For
+rollback before any new writes, stop the new services, restore the previous
+checkout and `.env`, and start the previous stack with the same project
+name. PostgreSQL 17 will use its original volume. Never use `down -v`
+on data you want to retain.

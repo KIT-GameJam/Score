@@ -43,6 +43,16 @@ jobs:
         run: |
           docker compose config --quiet
           docker compose run --build --rm --no-deps proxy caddy validate --config /etc/caddy/Caddyfile
+      - name: Verify the database survives container replacement
+        run: |
+          cluster_id() {
+            docker compose exec -T db psql -U score -d score -Atc 'SELECT system_identifier FROM pg_control_system()'
+          }
+          docker compose up --wait --wait-timeout 120 db
+          original="$(cluster_id)"
+          test -n "$original"
+          docker compose up --force-recreate --renew-anon-volumes --wait --wait-timeout 120 db
+          test "$(cluster_id)" = "$original"
       - name: Build, initialize a fresh database and wait for API health
         run: docker compose up --build --wait --wait-timeout 120 app
       - name: Check Django and run tests against PostgreSQL
