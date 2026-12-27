@@ -1,0 +1,10 @@
+# Layer this over the root compose.yaml in a disposable project.
+services:
+  proxy:
+    command: caddy run --config /etc/caddy/Browserfile --adapter caddyfile
+    ports: !override
+      - "127.0.0.1::443"
+    volumes:
+      - ./tests/browser/Browserfile:/etc/caddy/Browserfile:ro
+      - ./tests/browser/host.html:/srv/host/index.html:ro
+      - ./integrations/browser/index.html:/srv/game/index.html:ro

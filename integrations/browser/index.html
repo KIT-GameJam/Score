@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Score · Browser test</title>
+  <style>
+    body { font: 1rem/1.45 system-ui, sans-serif; color: #24242d; max-width: 34rem; margin: auto; padding: 1rem; }
+    h1 { margin: 0; font-size: 1.4rem; }
+    p { margin: .4rem 0 1rem; }
+    label { display: block; font-weight: 600; }
+    input, button { font: inherit; padding: .4rem; border: 1px solid #83838d; border-radius: .25rem; }
+    input { box-sizing: border-box; width: 100%; margin: .2rem 0 .65rem; }
+    button { background: white; cursor: pointer; font-weight: 600; flex-grow: 1; }
+    button:disabled { opacity: .6; cursor: progress; }
+    #submit { background: #ad2146; color: white; border-color: #ad2146; }
+    .row { display: flex; flex-wrap: wrap; gap: .6rem; }
+    .row label { flex: 1 1 9rem; min-width: 0; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f3f4f7; padding: .75rem; }
+  </style>
+</head>
+<body>
+  <h1>Score · Browser test</h1>
+  <p>Use a disposable development key. Check the API host before entering it.
+    Confirm and submit both record participation.</p>
+  <label>API base URL
+    <input id="base" type="url" required placeholder="https://api.example.org/v1" autocomplete="off">
+  </label>
+  <label>Development key
+    <input id="key" type="password" required autocomplete="off">
+  </label>
+  <div class="row">
+    <label>Arcade name <input id="name" value="Alex" required autocomplete="off"></label>
+    <label>Progress (%) <input id="progress" type="number" value="35" min="0" max="100" required></label>
+    <label>Timeout (ms) <input id="timeout" type="number" value="5000" min="1" max="30000" required></label>
+  </div>
+  <div class="row">
+    <button id="lookup">Look up name</button>
+    <button id="confirm">Confirm</button>
+    <button id="submit">Submit progress</button>
+  </div>
+  <pre id="result" role="status">Ready</pre>
+  <script>
+    const field = id => document.getElementById(id);
+    const output = field('result');
+    const buttons = document.querySelectorAll('button');
+    const fail = code => ({ error: { code } });
+
+    function show(status, body, retryAfter = null) {
+      output.textContent = JSON.stringify({ status, body, retry_after: retryAfter }, null, 2);
+      output.dataset.state = 'done';
+    }
+
+    async function send(action) {
+      const inputs = ['base', 'key', 'name', 'timeout'];
+      if (action === 'submit') inputs.push('progress');
+      if (inputs.some(id => !field(id).reportValidity())) return;
+      const url = new URL(field('base').value);
+      const local = /^(?:[\w-]+\.)*localhost$|^127\.0\.0\.1$/.test(url.hostname);
+      if (!(url.protocol === 'https:' || (local && url.protocol === 'http:')) ||
+          url.username || url.password || url.search || url.hash || !/^\/v1\/?$/.test(url.pathname)) {
+        return show(0, fail('invalid_base_url'));
+      }
+
+      const name = field('name').value;
+      const lookup = action === 'lookup';
+      const path = lookup ? 'player?name=' + encodeURIComponent(name)
+        : action === 'submit' ? 'progress' : 'player/confirm';
+      const data = action === 'submit' ? { name, progress: field('progress').valueAsNumber } : { name };
+      const headers = { 'X-API-Key': field('key').value };
+      if (!lookup) headers['Content-Type'] = 'application/json';
+      output.dataset.state = 'pending';
+      output.textContent = 'Sending…';
+      buttons.forEach(button => button.disabled = true);
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), field('timeout').valueAsNumber);
+      try {
+        const response = await fetch(url.origin + '/v1/' + path, {
+          method: lookup ? 'GET' : 'POST',
+          body: lookup ? undefined : JSON.stringify(data),
+          headers,
+          credentials: 'omit',
+          redirect: 'error',
+          cache: 'no-store',
+          signal: controller.signal,
+        });
+        const text = await response.text();
+        const wait = response.headers.get('Retry-After');
+        try {
+          show(response.status, JSON.parse(text), wait);
+        } catch {
+          show(response.status, fail('invalid_response'), wait);
+        }
+      } catch {
+        show(0, fail(controller.signal.aborted ? 'timeout' : 'network_error'));
+      } finally {
+        clearTimeout(timer);
+        buttons.forEach(button => button.disabled = false);
+      }
+    }
+    buttons.forEach(button => button.addEventListener('click', () => send(button.id)));
+  </script>
+</body>
+</html>
