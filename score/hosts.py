@@ -9,8 +9,3 @@ def route_by_host(get_response):
         return get_response(request)
 
     return middleware
-
-
-def api_origin(request):
-    port = f":{request.get_port()}" if settings.DEBUG else ""
-    return {"api_url": f"{request.scheme}://{settings.API_HOST}{port}"}

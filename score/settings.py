@@ -13,28 +13,34 @@ if DEBUG:
     SITE_HOST = "localhost"
     API_HOST = "api.localhost"
     ALLOWED_HOSTS = [SITE_HOST, API_HOST, "127.0.0.1"]
-    DATABASES = {"default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
-    }}
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "db.sqlite3",
+        }
+    }
 else:
     SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
     if len(SECRET_KEY) < 50 or SECRET_KEY.startswith("django-insecure-"):
-        raise ImproperlyConfigured("Set a random DJANGO_SECRET_KEY of at least 50 characters.")
+        raise ImproperlyConfigured(
+            "Set a random DJANGO_SECRET_KEY of at least 50 characters."
+        )
     SITE_HOST = os.environ["SITE_HOST"].lower()
     API_HOST = os.environ["API_HOST"].lower()
     if SITE_HOST == API_HOST:
         raise ImproperlyConfigured("SITE_HOST and API_HOST must differ.")
     ALLOWED_HOSTS = [SITE_HOST, API_HOST]
-    DATABASES = {"default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "HOST": "db",
-        "NAME": os.environ["POSTGRES_DB"],
-        "USER": os.environ["POSTGRES_USER"],
-        "PASSWORD": os.environ["POSTGRES_PASSWORD"],
-        "CONN_MAX_AGE": 60,
-        "CONN_HEALTH_CHECKS": True,
-    }}
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "HOST": "db",
+            "NAME": os.environ["POSTGRES_DB"],
+            "USER": os.environ["POSTGRES_USER"],
+            "PASSWORD": os.environ["POSTGRES_PASSWORD"],
+            "CONN_MAX_AGE": 60,
+            "CONN_HEALTH_CHECKS": True,
+        }
+    }
     # Only Caddy publishes ports. It overwrites the forwarded protocol.
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_SSL_REDIRECT = True
@@ -43,7 +49,9 @@ else:
     CSRF_COOKIE_SECURE = True
     STORAGES = {
         "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
-        "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+        "staticfiles": {
+            "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"
+        },
     }
 
 INSTALLED_APPS = [
@@ -70,22 +78,20 @@ MIDDLEWARE = [
 
 ROOT_URLCONF = "score.urls"
 APPEND_SLASH = False
-LOGIN_URL = "login"
-LOGIN_REDIRECT_URL = "dashboard"
-LOGOUT_REDIRECT_URL = "home"
 
-TEMPLATES = [{
-    "BACKEND": "django.template.backends.django.DjangoTemplates",
-    "APP_DIRS": True,
-    "OPTIONS": {
-        "context_processors": [
-            "django.template.context_processors.request",
-            "django.contrib.auth.context_processors.auth",
-            "django.contrib.messages.context_processors.messages",
-            "score.hosts.api_origin",
-        ],
-    },
-}]
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+            ],
+        },
+    }
+]
 
 WSGI_APPLICATION = "score.wsgi.application"
 AUTH_PASSWORD_VALIDATORS = [
