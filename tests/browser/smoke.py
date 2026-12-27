@@ -13,12 +13,24 @@ ROOT = Path(__file__).resolve().parents[2]
 # Communication with manage.py stays on stdin/stdout pipes, never in the log.
 SEED = """
 import json
+import secrets
 from jams import services
 from jams.models import Jam, User
 user = User.objects.create_user(username="tester")
-jam = Jam.objects.create(name="Winter")
+password = secrets.token_urlsafe(32)
+User.objects.create_superuser(username="organizer", password=password)
+jam = Jam.objects.create(name="Winter Jam")
 game = services.register_game(user, jam, "Orbit")
-print(json.dumps({"key": services.rotate_key(user, game, "development")}))
+services.save_achievement(user, game, "first", "First landing", "Touch down safely.")
+for name, score in (("ADA", 97), ("SAM", 80), ("RIN", 80), ("LEO", 45)):
+    services.submit_progress(game, "production", name, score)
+    services.submit_highscore(game, "production", name, score * 100)
+services.unlock(game, "production", "Ada", "first")
+print(json.dumps({
+    "key": services.rotate_key(user, game, "development"),
+    "public": services.rotate_key(user, game, "production"),
+    "password": password, "jam": jam.pk, "game": game.pk,
+}))
 """
 
 EXHAUST = """
@@ -49,6 +61,23 @@ def check_game(page, port, key, exhaust):
         return data
 
     assert not send("lookup", 200)["body"]["exists_in_jam"]
+    # UnityWebRequest can add X-Unity-Version. A successful OPTIONS alone
+    # is insufficient, Chromium must approve the actual requested headers.
+    status = page.evaluate(
+        """async ([base, key]) => {
+            const result = await fetch(base + '/player/confirm', {
+                method: 'POST', credentials: 'omit',
+                headers: {
+                    'X-API-Key': key, 'X-Unity-Version': '6000.0',
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({name:'WebGame'}),
+            });
+            return result.status;
+        }""",
+        [base, key],
+    )
+    assert status == 200
     assert send("confirm", 200)["body"]["played_this_game"]
     assert send("submit", 200)["body"] == {"updated": True, "progress": 35}
     assert send("lookup", 200)["body"]["name"] == "ALEX"
@@ -85,6 +114,121 @@ def check_game(page, port, key, exhaust):
     limited = send("lookup", 429, "rate_limited")
     assert 1 <= int(limited["retry_after"]) <= 60
     print("Cross-origin lookup, confirmation, progress, errors and retries passed.")
+
+
+def screenshot(page, name):
+    if directory := os.getenv("SCORE_TEST_SCREENSHOTS"):
+        page.screenshot(path=Path(directory) / f"{name}.png", full_page=True)
+
+
+def check_site(page, port, seed):
+    site = f"https://score.localhost:{port}"
+    api = f"https://api.localhost:{port}"
+    for path in ("/v1/player", "/health"):
+        assert page.request.get(site + path).status == 404
+    for path in ("/", "/admin/", "/api/session", "/auth/login"):
+        assert page.request.get(api + path).status == 404
+
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.set_default_timeout(10000)
+    page.goto(site)
+    winter = page.get_by_role("link", name="Winter Jam")
+    expect(winter).to_be_visible()
+    screenshot(page, "jams")
+    winter.click()
+    expect(page.get_by_role("heading", name="Winter Jam")).to_be_visible()
+    expect(page.locator("tbody tr")).to_have_count(4)
+    expect(page.locator("td [data-rank]")).to_have_text(["1", "2", "2", "4"])
+    screenshot(page, "jam")
+
+    # A real production write in this disposable database should be visible
+    # on the existing page after the next poll. Development never appears.
+    page.get_by_role("searchbox").fill("nova")
+    reply = page.request.post(
+        api + "/v1/progress",
+        headers={"X-API-Key": seed["public"]},
+        data={"name": "Nova", "progress": 100},
+    )
+    assert reply.ok
+    expect(page.get_by_role("link", name="NOVA")).to_be_visible(timeout=9000)
+    expect(page.get_by_role("searchbox")).to_have_value("nova")
+    page.get_by_role("searchbox").clear()
+    expect(page.locator("tbody tr")).to_have_count(5)
+    expect(page.locator("tbody")).not_to_contain_text("ALEX")
+    page.get_by_role("link", name="ADA").click()
+    expect(page.get_by_role("heading", name="ADA")).to_be_visible()
+    expect(page.locator("main")).to_contain_text("First landing")
+    expect(page.locator("main")).to_contain_text("9,700 pts")
+    page.get_by_role("button", name="Deutsch").click()
+    page.reload()
+    expect(page.locator("main")).to_contain_text("9.700 Pkt.")
+    page.set_viewport_size({"width": 360, "height": 780})
+    screenshot(page, "player-de")
+    page.get_by_role("link", name="Orbit").click()
+    expect(page.locator("main")).to_contain_text("First landing")
+    expect(page.locator("main")).to_contain_text("20")
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    screenshot(page, "game-de")
+    page.get_by_role("button", name="English").click()
+    page.set_viewport_size({"width": 1280, "height": 900})
+    page.goto(site + "/admin/login/")
+    page.locator("#id_username").fill("organizer")
+    page.locator("#id_password").fill(seed["password"])
+    page.locator('input[type="submit"]').click()
+    page.wait_for_url(site + "/admin/")
+    page.goto(site + "/dashboard")
+    page.locator('select[name="jam"]').select_option(label="Winter Jam")
+    page.locator('input[name="title"]').fill("Skyline")
+    page.get_by_role("button", name="Register game").click()
+    page.locator('select[name="unit"]').select_option("time_ms")
+    expect(page.locator('select[name="direction"]')).to_have_value("lower")
+    page.get_by_role("button", name="Save changes").click()
+    expect(page.get_by_text("Changes saved.")).to_be_visible()
+    expect(page.locator('select[name="unit"]')).to_have_value("time_ms")
+    expect(page.locator('select[name="direction"]')).to_have_value("lower")
+    page.locator('input[name="identifier"]').fill("first_win")
+    page.locator('input[name="name"]').fill("First win")
+    page.get_by_role("button", name="Add achievement").click()
+    expect(page.get_by_role("heading", name="First win")).to_be_visible()
+    screenshot(page, "dashboard")
+    page.get_by_role("button", name="Create key · Development").click()
+    dialog = page.get_by_role("dialog")
+    credential = dialog.locator("code").inner_text()
+    assert len(credential) == 43
+    dialog.get_by_role("button", name="Close").click()
+    page.reload()
+    expect(page.get_by_role("button", name="Replace key · Development")).to_be_visible()
+    expect(page.locator('select[name="unit"]')).to_have_value("time_ms")
+    expect(page.locator('select[name="direction"]')).to_have_value("lower")
+    assert credential not in page.content()
+    response = page.request.post(
+        api + "/v1/progress",
+        headers={"X-API-Key": credential},
+        data={"name": "Tester", "progress": 25},
+    )
+    assert response.ok
+    page.locator('input[value="full"]').check()
+    page.get_by_role("button", name="Reset", exact=True).click()
+    dialog.get_by_role("button", name="Reset", exact=True).click()
+    expect(page.get_by_text("Development data reset.")).to_be_visible()
+    result = page.request.get(
+        api + "/v1/player?name=tester", headers={"X-API-Key": credential}
+    )
+    assert result.json()["played_this_game"] is False
+    page.locator("app-access select").select_option("python")
+    with page.expect_download() as downloading:
+        page.get_by_role("link", name="Download").click()
+    download = downloading.value
+    assert download.suggested_filename == "score.py"
+    source = download.path().read_text(encoding="utf-8")
+    assert api + "/v1" in source and credential not in source
+    page.get_by_role("button", name="Sign out").click()
+    expect(page.get_by_role("heading", name="Add your game")).to_be_visible()
+    assert not errors, errors
+    print(
+        "Both hosts, live ranks, localized player pages and dashboard actions passed."
+    )
 
 
 def main():
@@ -146,8 +290,9 @@ def main():
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
             # Caddy uses a private, ephemeral CA for *.localhost.
-            page = browser.new_page(ignore_https_errors=True)
+            page = browser.new_page(ignore_https_errors=True, locale="en-US")
             check_game(page, port, seed["key"], lambda: django(EXHAUST))
+            check_site(page, port, seed)
             browser.close()
     finally:
         compose("down", "--volumes", "--remove-orphans", "--rmi", "local")

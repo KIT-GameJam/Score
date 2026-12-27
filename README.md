@@ -5,13 +5,15 @@ Each game contributes up to 100 points to the jam standings. Players share
 arcade names across games and can see their progress, personal bests and
 achievements without registering.
 
-The Django service includes registration, keys, progress, high scores,
-achievements and a [game API](docs/specs/04-game-api.md). The web dashboard
-and public standings are still in development.
+The [game API](docs/specs/04-game-api.md) accepts results from browser and
+native games. The English and German website shows live standings and
+per-jam player pages. Developers register games, manage keys and download
+engine clients in the dashboard. Organizers use Django admin.
 
 - [Concept](CONCEPT.md)
 - [Feature specifications and acceptance checks](docs/specs/README.md)
-- [Architecture and deployment design](ARCHITECTURE.md)
+- [Architecture](ARCHITECTURE.md)
+- [Linux deployment and itch.io setup](docs/deployment.md)
 - [Godot, Unity and Python integration guide](integrations/README.md)
 - [Contributing and required bot attribution](CONTRIBUTING.md)
 - [Implementation issues](https://github.com/KIT-GameJam/Score/issues)
@@ -38,15 +40,39 @@ During 0.1.0, breaking changes are expected. Use a fresh database for the
 custom user model and initial schema. Keep any existing database you need
 separately. There is no upgrade path from the previous admin skeleton.
 
+### Start the website
+
+Use Node.js 24.15 or later in the 24.x line. In a separate terminal run
+
+```sh
+cd frontend
+npx --yes pnpm@12.31.0 install --frozen-lockfile
+npx --yes pnpm@12.31.0 start
+```
+
+Open [localhost:4200](http://localhost:4200). The Angular development
+server forwards website API, admin and sign-in requests to Django. See
+the [frontend guide](frontend/README.md) for type checks and tests.
+
+To try the full dashboard locally, run `python manage.py createsuperuser`
+in the Python environment, sign in at [admin](http://localhost:4200/admin/),
+add a jam and open the [dashboard](http://localhost:4200/dashboard). Register
+a game and generate its development key. This uses a real Django session.
+Set `ITCH_CLIENT_ID` as described in the [deployment guide](docs/deployment.md)
+to enable itch.io sign-in for developers.
+
 ### Try the API
 
-1. Run `python manage.py createsuperuser` and sign in to the website admin.
-2. Add a jam and a game. Select the jam and an owner, then note the game's ID.
-3. Use `python manage.py issue_game_key GAME_ID development` in a private
+With a development key from the dashboard, skip to step 3. For backend-only
+development you can also create the registration and key through Django.
+
+1. As an administrator, add a jam and a game. Select the jam and an owner,
+   then note the game's ID.
+2. Use `python manage.py issue_game_key GAME_ID development` in a private
    terminal. Replace `GAME_ID` with that number. Save the key securely when
    it is shown. Only its prefix and hash are retained. Pass `--replace` to
    revoke the current key and issue another without losing results.
-4. With the development server running, try this in a second terminal.
+3. With the development server running, try the following Python example.
    The example prompts for the key without storing it in shell history.
 
 ```python
@@ -79,13 +105,20 @@ also clears participation in the selected game and environment.
 ruff check .
 ruff format --check .
 python scripts/check_docs.py
+python manage.py makemigrations --check --dry-run
+python manage.py test
+docker build --target checks ./frontend
 ```
 
 [CI](.github/workflows/ci.yml) runs these checks on pull requests and pushes
 to main. It validates Compose and Caddy, builds the Docker images, starts
 the app with a disposable PostgreSQL database and runs Django checks and
-tests, including the admin login page and its collected stylesheet. It uses
-a standard Ubuntu runner without deployment credentials.
+tests, including the admin login page and its collected stylesheet. It
+type-checks and tests Angular, builds the website for Caddy and runs
+[Chromium checks](docs/specs/05-integrations.md#browser-checks) over local
+HTTPS with separate origins. It uses a standard Ubuntu runner without
+deployment credentials. Real itch.io and engine exports need the separate
+[release checks](integrations/README.md#https-and-itchio-release-check).
 
 The deployment check fails on warnings. HSTS applies to the configured
 hosts only. Revisit subdomain coverage and preload when the deployment

@@ -1,8 +1,9 @@
 # Score architecture
 
-This is a proposed design for the [product concept](CONCEPT.md). It describes
-the intended system. The [specifications](docs/specs/README.md) define the
-behaviors to test as implementation proceeds.
+Score is a Django monolith with an Angular website. The
+[product concept](CONCEPT.md) and [specifications](docs/specs/README.md)
+describe the expected behavior. See the [deployment guide](docs/deployment.md)
+for the two hostnames, application configuration and first launch.
 
 During **0.1.0**, breaking changes are allowed across the schema, API and
 generated files. Target fresh databases without maintaining upgrade migrations.
@@ -10,7 +11,7 @@ Use Django's built-in schema setup for authentication, sessions and admin.
 
 ## Deployment and request routing
 
-Use one Linux server running Docker Compose. Caddy terminates HTTPS, serves
+On a Linux server running Docker Compose, Caddy terminates HTTPS, serves
 the Angular build and routes requests to one Django application running under
 Gunicorn via WSGI. PostgreSQL holds the persistent data. Domain names are still open.
 
@@ -21,9 +22,9 @@ Gunicorn via WSGI. PostgreSQL holds the persistent data. Domain names are still 
 | Website host, `/admin/` | Global administrators | Django admin with staff permissions |
 | Game API host, `/v1/` | Native and browser games | Game key scoped to one registration and environment |
 
-Use Django Ninja for the two API surfaces. Each host exposes only its own
-routes. Keep account management, OAuth callbacks and moderation on the
-website host. The game API accepts cross-origin requests without cookies.
+Both APIs use Django Ninja. Each host exposes only its own routes. Account
+management, the itch.io authorization code flow with PKCE and moderation
+stay on the website host. The game API accepts cross-origin requests without cookies.
 See [browser integration](docs/specs/05-integrations.md).
 
 WhiteNoise serves admin assets on the website host. The image build runs
@@ -85,11 +86,14 @@ German. Keep API values and identifiers independent of display language.
 
 ## Development and verification
 
-Keep backend, frontend, integration templates and deployment configuration
-in one repository. Proposed tools are uv and pytest for Python, pnpm and
-Vitest for Angular, and Playwright for browser flows. Run integrity and
-concurrency tests against PostgreSQL.
+The backend, Angular source, integration templates and deployment files
+share the repository. CI uses pip, Ruff, Django's test runner, pnpm, Vitest
+and Playwright. PostgreSQL exercises concurrent first writes, ranking,
+key rotation, rate counting and reversible moderation. Local SQLite runs
+the remaining backend tests without requiring Docker.
 
-Before committing to the integration design, exercise a browser build from
-a different origin over HTTPS. Include a real itch.io embed in release
-testing. Verify both successful writes and readable error responses.
+The [browser smoke test](tests/browser/smoke.py) runs the production images
+and separate HTTPS origins for a sandboxed game and its parent page. It
+checks successful writes, readable failures, language switching, live
+updates, key display, resets and client downloads. Run the separate
+[integration checks](integrations/README.md) before release.

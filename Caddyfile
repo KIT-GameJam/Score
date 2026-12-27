@@ -1,4 +1,32 @@
-{$SITE_HOST}, {$API_HOST} {
+{$API_HOST} {
 	encode zstd gzip
 	reverse_proxy app:8000
+}
+
+{$SITE_HOST} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=3600"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+	}
+
+	@backend path /api /api/* /admin /admin/* /auth /auth/* /static/*
+	handle @backend {
+		reverse_proxy app:8000
+	}
+
+	@game_api path /v1 /v1/* /health /health/*
+	handle @game_api {
+		respond 404
+	}
+
+	handle {
+		root * /srv/site
+		header Cache-Control no-cache
+		header Referrer-Policy same-origin
+		header Content-Security-Policy "frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+		try_files {path} /index.html
+		file_server
+	}
 }

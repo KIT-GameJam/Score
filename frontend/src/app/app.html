@@ -1,0 +1,42 @@
+<a href="#content" class="skip" (click)="$event.preventDefault(); main.focus()">{{ t().skip }}</a>
+<header>
+  <div class="wrap bar">
+    <a class="brand" routerLink="/">
+      <img src="mark.svg" alt="" width="34" height="34" />
+      Score
+    </a>
+    <nav>
+      <a
+        routerLink="/"
+        routerLinkActive="current"
+        [routerLinkActiveOptions]="{ exact: true }"
+        ariaCurrentWhenActive="page"
+        >{{ t().jams }}</a
+      >
+      <a routerLink="/dashboard" routerLinkActive="current" ariaCurrentWhenActive="page">{{
+        t().dashboard
+      }}</a>
+    </nav>
+    <div class="languages" role="group" [attr.aria-label]="t().language">
+      <button
+        lang="en"
+        aria-label="English"
+        [attr.aria-pressed]="i18n.language() === 'en'"
+        (click)="i18n.set('en')"
+      >
+        EN
+      </button>
+      <button
+        lang="de"
+        aria-label="Deutsch"
+        [attr.aria-pressed]="i18n.language() === 'de'"
+        (click)="i18n.set('de')"
+      >
+        DE
+      </button>
+    </div>
+  </div>
+</header>
+<main id="content" class="wrap" tabindex="-1" #main>
+  <router-outlet></router-outlet>
+</main>
