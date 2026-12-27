@@ -94,6 +94,13 @@ For the hosted check, zip just `index.html` at the archive root and use a
 restricted itch.io HTML project. Run it inside the embedded player against
 an accessible test API over HTTPS. Enter the API base ending in `/v1` and a
 temporary development key in the form. Repeat the checks, use the browser's
-offline mode for loss of connectivity, then revoke the key. Never upload
-credentials. Record the browser, runtime and result separately for the HTML
-fixture and each engine export.
+offline mode for loss of connectivity, then revoke the key. The HTML ZIP
+must contain no credentials.
+
+For engine exports that need a key at build time, use an isolated test
+game and a fresh development key for each restricted build. Keep production
+keys out of all test builds. Revoke the temporary key after each run.
+Record the browser, runtime and result separately for the HTML fixture
+and each engine export. The [release checklist](../../integrations/README.md#https-and-itchio-release-check)
+includes a [Unity test component](../../integrations/unity/README.md) and
+a way to exercise HTTP 429 with four requests.
