@@ -18,7 +18,9 @@ def game_requests(get_response):
         if request.method == "OPTIONS":
             response = HttpResponse(status=204)
             response["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
-            response["Access-Control-Allow-Headers"] = "Content-Type, X-API-Key"
+            response["Access-Control-Allow-Headers"] = (
+                "Content-Type, X-API-Key, X-Unity-Version"
+            )
             response["Access-Control-Max-Age"] = "600"
         elif (
             not (length := request.META.get("CONTENT_LENGTH") or "0").isascii()

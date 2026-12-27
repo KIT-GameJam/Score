@@ -12,6 +12,7 @@ and public standings are still in development.
 - [Concept](CONCEPT.md)
 - [Feature specifications and acceptance checks](docs/specs/README.md)
 - [Architecture and deployment design](ARCHITECTURE.md)
+- [Godot, Unity and Python integration guide](integrations/README.md)
 - [Contributing and required bot attribution](CONTRIBUTING.md)
 - [Implementation issues](https://github.com/KIT-GameJam/Score/issues)
 
