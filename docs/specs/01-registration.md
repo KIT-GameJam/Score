@@ -21,14 +21,16 @@ the [scoring rules](03-scoring.md) when changing units or direction.
 | Production | Public standings and statistics | Global administrator only |
 
 The key selects the game and environment. A game key never grants dashboard
-permissions. Owners should be able to revoke and replace a key without
-deleting results.
+permissions. Display each randomly generated key once at creation. Store
+only a hash and non-secret metadata. Later views show the environment,
+status and a short identifying prefix. A lost key must be replaced.
 
 ## Acceptance checks
 
 - [ ] A signed-in developer can register immediately. A second registration by the same developer in the same jam fails.
 - [ ] The same developer can reuse a game title in another jam with independent keys and results.
-- [ ] Another developer cannot change the game's settings, view its keys or reset its test data.
+- [ ] Another developer cannot change the game's settings, manage keys or reset test data.
+- [ ] Reloading the dashboard never reveals the full key. Replacing a key invalidates the previous one and preserves results.
 - [ ] An owner can edit achievement text while keeping the same identifier. Duplicate identifiers in one game are rejected.
 - [ ] Switching keys changes the data environment without changing the API URL.
 - [ ] Resetting development data leaves production progress, personal bests, unlocks and rarity untouched.

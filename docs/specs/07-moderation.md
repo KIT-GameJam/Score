@@ -16,6 +16,20 @@ Offer a high-score-only reset for unit or direction changes as well as a
 full game reset. Enforce the same permissions on both. Show the affected
 game, environment and scope before confirmation.
 
+## Proposed rules for returning players
+
+- Removing a player reserves the uppercase name in its jam and environment
+  until an administrator restores it. Keep the uniqueness constraint across
+  removed rows. Respond to game lookups and writes with `name_unavailable`
+  without disclosing the old record. Other jams remain independent.
+- A full game reset clears active participation, progress, personal bests
+  and unlocks for that game and environment. The name can play again.
+  Until then `played_this_game` is false and the player is excluded from
+  that game's rarity denominator. Participation elsewhere remains intact.
+- A high-score-only reset leaves participation and rarity unchanged.
+- If an undo conflicts with new results or a unit change, block automatic
+  restoration and show the conflict for administrator review.
+
 ## Exports
 
 Global administrators can export jam and game results in CSV and JSON.

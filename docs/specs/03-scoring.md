@@ -29,7 +29,9 @@ display format, numeric scale and default direction. The owner can override
 the direction independently. Use the effective direction for both accepting
 a new best and sorting the leaderboard.
 
-Submit, store and compare integers. Convert to localized display values
+Submit, store and compare integers. The proposed inclusive range is
+`-9007199254740991` through `9007199254740991` so browser clients can
+represent every allowed value exactly. Convert to localized display values
 only when rendering. The following scales are proposed for the first clients.
 
 | Unit | Integer unit | Input | English display | Default |
@@ -70,4 +72,5 @@ Defer achievement points. Unlocks have no effect on standings.
 - [ ] A repeated unlock counts once. Five unlocks among 20 confirmed names show 25%, independent of other games and environments.
 - [ ] Scores of 100, 90, 90 and 80 rank 1, 2, 2 and 4 when higher wins. Times of 10, 20, 20 and 30 receive those same ranks when lower wins.
 - [ ] A fractional high score fails validation. An integer zero is distinct from a missing result.
+- [ ] Both integer endpoints are accepted. Values one unit outside the range fail before any results or participation are written.
 - [ ] Changing a populated board's unit or direction fails until reset. The reset preserves progress and unlocks.

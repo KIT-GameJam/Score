@@ -12,7 +12,7 @@ Use Django's built-in schema setup for authentication, sessions and admin.
 
 Use one Linux server running Docker Compose. Caddy terminates HTTPS, serves
 the Angular build and routes requests to one Django application running under
-Uvicorn. PostgreSQL holds the persistent data. Domain names are still open.
+Gunicorn via WSGI. PostgreSQL holds the persistent data. Domain names are still open.
 
 | Host and path | Consumer | Access |
 | --- | --- | --- |
@@ -26,6 +26,12 @@ routes. Keep account management, OAuth callbacks and moderation on the
 website host. The game API accepts cross-origin requests without cookies.
 See [browser integration](docs/specs/05-integrations.md).
 
+WhiteNoise serves admin assets on the website host. The image build runs
+`collectstatic` with production storage and temporary build settings to
+generate its manifest without needing runtime credentials or a database.
+Only `SCORE_ENV=development` enables debug settings. Production errors go
+to the container logs.
+
 ## Shared application logic
 
 Both APIs and the admin panel use the same Python services for registration,
@@ -38,7 +44,7 @@ same service directly without an HTTP call to the game API.
 | Developer | Identified by an itch.io account |
 | Jam | Independent set of games, names and standings |
 | Game registration | Unique owner and jam pair |
-| Game key | Resolves to one registration and development or production |
+| Game key | Stored as a hash, resolves to one registration and development or production |
 | Player | Unique uppercase name within a jam and environment |
 | Participation | One record per player and game in the same jam and environment |
 | Achievement | Stable identifier unique within a game, separate from display text |
@@ -49,6 +55,11 @@ The shared player service validates [name input](docs/specs/02-players.md)
 and converts ASCII letters to uppercase before every lookup or write.
 PostgreSQL enforces the stored format and uniqueness within the jam and
 environment.
+
+Before creating persistent developer records in S01, introduce a project
+user model based on Django's `AbstractUser` and set `AUTH_USER_MODEL`.
+Keep arcade names separate from developer accounts. The current admin
+skeleton uses Django's built-in user on a disposable database.
 
 Create participation explicitly or atomically with the first accepted result.
 Store best progress and an optional integer personal best on the participation
