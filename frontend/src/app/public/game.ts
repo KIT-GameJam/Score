@@ -11,34 +11,30 @@ import { Status } from './status';
   template: `
     @if (feed().data; as game) {
       <div class="page-header">
-        <a [routerLink]="['/jams', game.jam.id]">← {{ game.jam.name }}</a>
-        <div class="row split">
-          <h1>{{ game.title }}</h1>
-          <app-status [state]="feed()" />
-        </div>
+        <a class="back" [routerLink]="['/jams', game.jam.id]">← {{ game.jam.name }}</a>
+        <h1>{{ game.title }}</h1>
         <p class="muted">
-          {{ t().units[game.unit] }} · {{ game.direction === 'higher' ? t().high : t().low }}
+          {{ t().scoreUnits[game.unit] }} · {{ game.direction === 'higher' ? t().high : t().low }}
         </p>
       </div>
+      <app-status [state]="feed()" />
       <div class="columns">
         <section>
-          <div class="section-header row">
-            <h2>{{ t().highScores }}</h2>
-            <span class="count">{{ i18n.number(game.entries.length) }}</span>
-          </div>
           <app-board [jamId]="game.jam.id" [rows]="game.entries" [unit]="game.unit" />
         </section>
         <section>
-          <div class="section-header row">
-            <h2>{{ t().achievements }}</h2>
-            <span class="count">{{ i18n.number(game.achievements.length) }}</span>
+          <div class="section-header">
+            <h2>
+              {{ t().achievements }}
+              <span class="count">({{ i18n.number(game.achievements.length) }})</span>
+            </h2>
           </div>
-          <ul class="panel list">
+          <ul class="list">
             @for (badge of game.achievements; track badge.identifier) {
-              <li class="stack tight pad">
+              <li class="stack tight">
                 <h3>{{ badge.name }}</h3>
                 @if (badge.description) {
-                  <p class="muted small">{{ badge.description }}</p>
+                  <p>{{ badge.description }}</p>
                 }
                 <small>
                   @if (badge.rarity !== null) {
@@ -58,6 +54,15 @@ import { Status } from './status';
       </div>
     } @else {
       <app-status [state]="feed()" />
+    }
+  `,
+  styles: `
+    ul {
+      border-top: 1px solid var(--rule);
+    }
+    li {
+      padding-block: 0.9rem;
+      font-size: 0.94rem;
     }
   `,
 })

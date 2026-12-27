@@ -14,19 +14,37 @@ import { Notice } from './notice';
   templateUrl: './dashboard.html',
   styles: `
     .register {
-      max-width: 34rem;
+      max-width: 32rem;
+      gap: 1.15rem;
+    }
+    .register .button {
+      justify-self: start;
+    }
+    .chooser {
+      border-bottom: 1px solid var(--rule);
+      padding-block: 0.6rem 1.2rem;
     }
     .choice {
-      max-width: min(100%, 30rem);
+      grid-template-columns: auto minmax(0, 22rem);
+      align-items: center;
+      gap: 0.4rem 1rem;
+      max-width: 100%;
     }
-    h2 {
-      min-width: 0;
+    .session,
+    .chooser a {
+      font-size: 0.94rem;
     }
-    .session {
-      font-size: 0.92rem;
+    .columns {
+      grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
     }
-    .hero .button {
-      justify-self: start;
+    @media (max-width: 48rem) {
+      .columns,
+      .choice {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .choice {
+        width: 100%;
+      }
     }
   `,
 })

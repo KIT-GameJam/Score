@@ -17,6 +17,12 @@ The dashboard lets owners configure their game, achievements, high-score
 unit and sorting direction. It offers [integration downloads](05-integrations.md)
 and two game keys using the same API.
 
+Keep the selected jam visible even when two games have the same title.
+Open the achievement form on demand, keep the draft after a validation
+error and return focus to the initiating button after saving or cancelling.
+Keep development reset options in a separate expandable section and ask
+for confirmation before resetting results.
+
 Each achievement has a developer-defined identifier unique within the
 game. Display text can change without invalidating existing clients. Follow
 the [scoring rules](03-scoring.md) when changing units or direction.

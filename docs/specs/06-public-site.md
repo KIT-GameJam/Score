@@ -25,9 +25,18 @@ text, including validation, empty states and errors. Format numbers for
 the selected language. Preserve developer-supplied text, identifiers and
 player names when switching languages.
 
+Use a white page, neutral table headers and simple row dividers. Put jam
+selection first. Align numeric results for comparison and keep player and
+game names recognizable as links. On narrow screens, keep each player's
+progress, personal best and achievements together under the game title.
+Show the unit as players see it, for example metres for distances stored
+in centimetres. Keep the exact unlock counts beside rounded percentages.
+
 Start by polling visible leaderboards about every three seconds. Refresh
 without a page reload, preserve the current view and retry after temporary
-failures. Standings remain available and continue changing after the jam.
+failures. Report delayed updates and clear the message after recovery.
+Successful refreshes are silent. Standings remain available and continue
+changing after the jam.
 
 ## Acceptance checks
 

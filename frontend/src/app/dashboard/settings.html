@@ -1,6 +1,6 @@
-<div class="stack">
-  <form class="stack panel pad" #settings="ngForm" (ngSubmit)="save(settings)">
-    <div class="stack tight">
+<div class="dashboard-group">
+  <form class="stack" #settings="ngForm" (ngSubmit)="save(settings)">
+    <div class="row split">
       <h2>{{ t().settings }}</h2>
       <small>{{ game().jam.name }}</small>
     </div>
@@ -54,88 +54,118 @@
     </div>
   </form>
 
-  <section class="stack panel pad">
-    <h2>{{ t().achievements }}</h2>
+  <section>
+    <div class="row split">
+      <h2>{{ t().achievements }}</h2>
+      <button
+        #add
+        type="button"
+        class="button small"
+        aria-controls="achievement-editor"
+        [attr.aria-expanded]="editor?.origin === add"
+        [disabled]="store.busy() || !!editor"
+        (click)="edit(add)"
+      >
+        {{ t().addDefinition }}
+      </button>
+    </div>
+    <app-notice section="achievements" />
+    <div id="achievement-editor">
+      @if (editor; as current) {
+        <form class="stack" #definition="ngForm" (ngSubmit)="saveAchievement(definition)">
+          <label
+            >{{ t().identifier }}
+            <input
+              #identifierInput
+              #identifier="ngModel"
+              [attr.aria-invalid]="identifier.touched && identifier.invalid ? true : null"
+              [attr.aria-describedby]="current.editing ? null : 'id-help'"
+              required
+              pattern="[A-Za-z0-9_\-]{1,64}"
+              maxlength="64"
+              name="identifier"
+              [(ngModel)]="current.data.identifier"
+              [readonly]="current.editing"
+              [disabled]="store.busy()"
+              autocapitalize="off"
+              spellcheck="false"
+            />
+            @if (!current.editing) {
+              @if (identifier.touched && identifier.invalid) {
+                <small class="problem" role="alert" id="id-help">{{ t().invalidId }}</small>
+              } @else {
+                <small id="id-help">{{ t().idHelp }}</small>
+              }
+            }
+          </label>
+          <label
+            >{{ t().display }}
+            <input
+              #nameInput
+              required
+              maxlength="120"
+              pattern=".*\S.*"
+              name="name"
+              [(ngModel)]="current.data.name"
+              #name="ngModel"
+              [attr.aria-invalid]="name.touched && name.invalid ? true : null"
+              [disabled]="store.busy()"
+            />
+            @if (name.touched && name.invalid) {
+              <small role="alert">{{ t().required }}</small>
+            }
+          </label>
+          <label
+            >{{ t().description }}
+            <textarea
+              name="description"
+              rows="3"
+              maxlength="500"
+              [(ngModel)]="current.data.description"
+              [disabled]="store.busy()"
+            ></textarea>
+          </label>
+          <div class="row">
+            <button class="button primary" [disabled]="store.busy()">
+              {{ t().saveDefinition }}
+            </button>
+            <button type="button" class="button" [disabled]="store.busy()" (click)="closeEditor()">
+              {{ t().cancel }}
+            </button>
+          </div>
+        </form>
+      }
+    </div>
     <ul class="list">
       @for (badge of game().achievements; track badge.identifier) {
         <li class="row split">
           <div class="detail">
-            <h3>{{ badge.name }}</h3>
-            <code>{{ badge.identifier }}</code>
+            <div class="row">
+              <h3>{{ badge.name }}</h3>
+              <code>{{ badge.identifier }}</code>
+            </div>
             @if (badge.description) {
               <p class="muted small">{{ badge.description }}</p>
             }
           </div>
           <button
+            #change
             type="button"
-            class="button small"
+            class="text-action"
+            aria-controls="achievement-editor"
+            [attr.aria-expanded]="editor?.origin === change"
             [attr.aria-label]="t().edit + ' · ' + badge.name"
-            [disabled]="store.busy()"
-            (click)="edit(definition, badge); nameInput.focus()"
+            [disabled]="store.busy() || !!editor"
+            (click)="edit(change, badge)"
           >
             {{ t().edit }}
           </button>
         </li>
       } @empty {
-        <li class="muted">{{ t().noDefinitions }}</li>
+        @if (!editor) {
+          <li class="muted">{{ t().noDefinitions }}</li>
+        }
       }
     </ul>
-    <form class="stack" #definition="ngForm" (ngSubmit)="saveAchievement(definition)">
-      <label
-        >{{ t().identifier }}
-        <input
-          required
-          pattern="[A-Za-z0-9_\-]{1,64}"
-          maxlength="64"
-          name="identifier"
-          [(ngModel)]="achievement.identifier"
-          [readonly]="editing"
-          [disabled]="store.busy()"
-          autocapitalize="off"
-          spellcheck="false"
-        />
-        <small>{{ t().idHelp }}</small>
-      </label>
-      <label
-        >{{ t().display }}
-        <input
-          required
-          maxlength="120"
-          pattern=".*\S.*"
-          name="name"
-          [(ngModel)]="achievement.name"
-          #nameInput
-          #name="ngModel"
-          [disabled]="store.busy()"
-        />
-        @if (name.touched && name.invalid) {
-          <small role="alert">{{ t().required }}</small>
-        }
-      </label>
-      <label
-        >{{ t().description }}
-        <textarea
-          name="description"
-          rows="3"
-          maxlength="500"
-          [(ngModel)]="achievement.description"
-          [disabled]="store.busy()"
-        ></textarea>
-      </label>
-      @if (definition.submitted && definition.invalid) {
-        <p role="alert" class="notice problem">{{ t().invalid }}</p>
-      }
-      <app-notice section="achievements" />
-      <div class="row">
-        <button class="button primary" [disabled]="store.busy()">
-          {{ editing ? t().save : t().addDefinition }}
-        </button>
-        @if (editing) {
-          <button type="button" class="button" [disabled]="store.busy()" (click)="edit(definition)">
-            {{ t().cancel }}
-          </button>
-        }
-      </div>
-    </form>
   </section>
 </div>

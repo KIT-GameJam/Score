@@ -10,7 +10,7 @@
           }
           <button
             type="button"
-            class="button small"
+            class="text-action"
             [disabled]="store.busy()"
             (click)="store.logout()"
           >
@@ -20,7 +20,7 @@
       </div>
       <app-notice section="logout" />
       @if (store.owned().length) {
-        <div class="row split">
+        <div class="row split chooser">
           <label class="choice"
             >{{ t().owner }}
             <select
@@ -28,17 +28,17 @@
               (ngModelChange)="select($event)"
               [disabled]="store.busy()"
             >
-              @if (store.available().length) {
-                <option [ngValue]="null">{{ t().addGame }}</option>
+              @if (store.selected() === null) {
+                <option [ngValue]="null" disabled>{{ t().addGame }}</option>
               }
               @for (game of store.owned(); track game.id) {
-                <option [ngValue]="game.id">{{ game.title }} · {{ game.jam.name }}</option>
+                <option [ngValue]="game.id">{{ game.jam.name }} · {{ game.title }}</option>
               }
             </select>
           </label>
           @if (store.current(); as game) {
             <div class="row">
-              <a [routerLink]="['/games', game.id]">{{ t().view }} →</a>
+              <a [routerLink]="['/games', game.id]">{{ t().view }}</a>
               @if (store.available().length) {
                 <button
                   type="button"
@@ -46,7 +46,7 @@
                   [disabled]="store.busy()"
                   (click)="select(null)"
                 >
-                  + {{ t().addGame }}
+                  {{ t().addGame }}
                 </button>
               }
             </div>
@@ -63,11 +63,7 @@
         </div>
       }
     } @else if (store.available().length) {
-      <form
-        class="stack panel pad register"
-        #registration="ngForm"
-        (ngSubmit)="register(registration)"
-      >
+      <form class="stack register" #registration="ngForm" (ngSubmit)="register(registration)">
         <h2>{{ t().register }}</h2>
         <label
           >{{ t().jam }}
@@ -100,25 +96,22 @@
         <button class="button primary" [disabled]="store.busy()">{{ t().register }}</button>
       </form>
     } @else {
-      <p class="panel empty">{{ t().noJamsText }}</p>
+      <p class="empty">{{ t().noJamsText }}</p>
     }
   } @else {
-    <div class="hero">
-      <div class="stack">
-        <h1>{{ t().welcome }}</h1>
-        <p>{{ t().intro }}</p>
-        @if (loginError === 'login_failed' || loginError === 'login_cancelled') {
-          <p class="notice problem" role="alert">
-            {{ loginError === 'login_failed' ? t().loginFailed : t().loginCancelled }}
-          </p>
-        }
-        @if (session.login_available) {
-          <a class="button primary" href="/auth/login">{{ t().signIn }} →</a>
-        } @else {
-          <p class="notice problem">{{ t().disabled }}</p>
-        }
-      </div>
-      <img src="podium.svg" width="480" height="240" alt="" />
+    <div class="stack register">
+      <h1>{{ t().welcome }}</h1>
+      <p>{{ t().intro }}</p>
+      @if (loginError === 'login_failed' || loginError === 'login_cancelled') {
+        <p class="notice problem" role="alert">
+          {{ loginError === 'login_failed' ? t().loginFailed : t().loginCancelled }}
+        </p>
+      }
+      @if (session.login_available) {
+        <a class="button primary" href="/auth/login">{{ t().signIn }}</a>
+      } @else {
+        <p class="notice problem">{{ t().disabled }}</p>
+      }
     </div>
   }
 } @else if (store.busy()) {

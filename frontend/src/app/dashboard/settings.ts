@@ -1,4 +1,13 @@
-import { Component, inject, input, OnInit } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  OnInit,
+  viewChild,
+} from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { LanguageService } from '../language';
 import { Achievement, Direction, OwnerGame, Unit, units } from '../models';
@@ -10,6 +19,21 @@ import { DashboardStore } from './store';
   imports: [FormsModule, Notice],
   templateUrl: './settings.html',
   styles: `
+    #achievement-editor form {
+      padding-block: 1.25rem;
+      border-bottom: 1px solid var(--rule);
+    }
+    app-notice:not(:empty) {
+      display: block;
+      margin-top: 0.75rem;
+    }
+    code {
+      color: var(--muted);
+    }
+    .detail .row {
+      gap: 0.2rem 0.7rem;
+      margin-bottom: 0.2rem;
+    }
     .pair {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -37,8 +61,11 @@ export class Settings implements OnInit {
   protected title = '';
   protected unit: Unit = 'points';
   protected direction: Direction = 'higher';
-  protected editing = false;
-  protected achievement: Achievement = { identifier: '', name: '', description: '' };
+  protected editor: { data: Achievement; origin: HTMLButtonElement; editing: boolean } | null =
+    null;
+  private readonly injector = inject(Injector);
+  private readonly identifierInput = viewChild<ElementRef<HTMLInputElement>>('identifierInput');
+  private readonly nameInput = viewChild<ElementRef<HTMLInputElement>>('nameInput');
 
   // The dashboard mounts a new form when the selected game changes.
   // Responses to key and achievement requests must not erase unsaved edits.
@@ -74,11 +101,27 @@ export class Settings implements OnInit {
     );
   }
 
-  protected edit(form: NgForm, badge?: Achievement): void {
+  protected edit(origin: HTMLButtonElement, badge?: Achievement): void {
     this.store.notice.set(null);
-    this.editing = !!badge;
-    this.achievement = badge ? { ...badge } : { identifier: '', name: '', description: '' };
-    form.resetForm(this.achievement);
+    this.editor = {
+      data: badge ? { ...badge } : { identifier: '', name: '', description: '' },
+      origin,
+      editing: !!badge,
+    };
+    afterNextRender(
+      () => {
+        const field = badge ? this.nameInput() : this.identifierInput();
+        field?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  protected closeEditor(): void {
+    const origin = this.editor?.origin;
+    this.editor = null;
+    this.store.notice.set(null);
+    afterNextRender(() => origin?.focus(), { injector: this.injector });
   }
 
   protected saveAchievement(form: NgForm): void {
@@ -86,16 +129,17 @@ export class Settings implements OnInit {
       form.control.markAllAsTouched();
       return;
     }
-    const badge = this.achievement;
+    if (!this.editor) return;
+    const badge = this.editor.data;
     this.store.change(
       'achievements',
       {
         identifier: badge.identifier,
         name: badge.name.trim(),
         description: badge.description.trim(),
-        create: !this.editing,
+        create: !this.editor.editing,
       },
-      () => this.edit(form),
+      () => this.closeEditor(),
     );
   }
 }

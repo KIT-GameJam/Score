@@ -10,46 +10,51 @@ import { Status } from './status';
   template: `
     @if (feed().data; as player) {
       <div class="page-header">
-        <a [routerLink]="['/jams', player.jam.id]">← {{ player.jam.name }}</a>
+        <a class="back" [routerLink]="['/jams', player.jam.id]">← {{ player.jam.name }}</a>
         <div class="row split">
           <h1>{{ player.name }}</h1>
-          <app-status [state]="feed()" />
+          <div class="total">
+            {{ t().jamTotal }} <strong>{{ i18n.number(player.total) }}</strong>
+          </div>
         </div>
         <p class="muted">{{ t().shared }}</p>
       </div>
-      <div class="section-header row split">
-        <h2>{{ t().gamesPlayed }}</h2>
-        <strong class="total">{{ t().jamTotal }} · {{ i18n.number(player.total) }}</strong>
-      </div>
-      <ul class="panel list">
-        @for (game of player.games; track game.id) {
-          <li class="pad">
-            <h3>
-              <a [routerLink]="['/games', game.id]">{{ game.title }}</a>
-            </h3>
-            <dl>
-              <div>
-                <dt>{{ t().progress }}</dt>
-                <dd>{{ i18n.percent(game.progress) }}</dd>
-                <progress
-                  [attr.aria-label]="t().progress"
-                  max="100"
-                  [value]="game.progress"
-                ></progress>
-              </div>
-              <div>
-                <dt>{{ t().highscore }}</dt>
-                <dd>
+      <app-status [state]="feed()" />
+      @if (player.games.length) {
+        <table [attr.aria-label]="t().gamesPlayed">
+          <thead>
+            <tr>
+              <th scope="col">{{ t().title }}</th>
+              <th scope="col">{{ t().progress }}</th>
+              <th scope="col">{{ t().highscore }}</th>
+              <th scope="col">{{ t().achievements }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (game of player.games; track game.id) {
+              <tr>
+                <th scope="row">
+                  <a [routerLink]="['/games', game.id]">{{ game.title }}</a>
+                </th>
+                <td>
+                  <small aria-hidden="true">{{ t().progress }}</small>
+                  {{ i18n.percent(game.progress) }}
+                  <progress
+                    [attr.aria-label]="t().progress"
+                    max="100"
+                    [value]="game.progress"
+                  ></progress>
+                </td>
+                <td>
+                  <small aria-hidden="true">{{ t().highscore }}</small>
                   {{ game.highscore === null ? t().noBest : i18n.score(game.highscore, game.unit) }}
-                </dd>
-              </div>
-              <div>
-                <dt>{{ t().achievements }}</dt>
-                <dd>
+                </td>
+                <td>
+                  <small aria-hidden="true">{{ t().achievements }}</small>
                   <ul class="list">
                     @for (badge of game.achievements; track badge.identifier) {
                       <li>
-                        {{ badge.name }}
+                        <strong>{{ badge.name }}</strong>
                         @if (badge.description) {
                           <small>{{ badge.description }}</small>
                         }
@@ -58,58 +63,83 @@ import { Status } from './status';
                       <li>—</li>
                     }
                   </ul>
-                </dd>
-              </div>
-            </dl>
-          </li>
-        } @empty {
-          <li class="empty">{{ t().noGames }}</li>
-        }
-      </ul>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      } @else {
+        <p class="empty">{{ t().noGames }}</p>
+      }
     } @else {
       <app-status [state]="feed()" />
     }
   `,
   styles: `
     .total {
-      font-size: 1.13rem;
-    }
-    dl {
-      display: grid;
-      grid-template-columns: 1fr 1.15fr 1.6fr;
-      gap: 1.5rem;
-      margin: 0.85rem 0 0;
-    }
-    dt {
       color: var(--muted);
-      font-size: 0.875rem;
+      font-size: 0.94rem;
     }
-    dd {
-      margin: 0.25rem 0 0;
-      font-weight: 700;
+    .total strong {
+      color: var(--ink);
+      margin-left: 0.35rem;
+      font-size: 1.4rem;
     }
-    small {
+    tbody th,
+    td {
+      vertical-align: top;
+      padding-block: 1rem;
+    }
+    thead th:nth-child(2) {
+      width: 17%;
+    }
+    thead th:last-child {
+      width: 36%;
+    }
+    li small {
       display: block;
-      font-weight: 500;
     }
-    dd li + li {
-      margin-top: 0.5rem;
-      padding-top: 0.5rem;
+    .list > li + li {
+      margin-top: 0.55rem;
+      border: 0;
     }
     progress {
       accent-color: var(--red);
       display: block;
-      margin-top: 0.4rem;
+      margin-top: 0.25rem;
       width: 100%;
-      height: 0.6rem;
+      height: 0.65rem;
     }
-    @media (max-width: 40rem) {
-      dl {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 1rem;
+    td > small {
+      display: none;
+    }
+    @media (max-width: 46rem) {
+      thead {
+        position: absolute;
+        clip-path: inset(50%);
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
       }
-      dl div:last-child {
+      tbody tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        padding-block: 1.1rem;
+        border-top: 1px solid var(--rule);
+        gap: 0.8rem 1rem;
+      }
+      th[scope='row'],
+      td:last-child {
         grid-column: span 2;
+      }
+      tbody th,
+      td {
+        padding: 0;
+        border: 0;
+      }
+      td > small {
+        display: block;
+        margin-bottom: 0.15rem;
       }
     }
   `,

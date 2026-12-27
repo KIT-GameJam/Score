@@ -22,39 +22,16 @@ export class NotFound {
   imports: [NotFound],
   template: `
     <div role="status">
-      @if (state().data) {
-        @if (state().error) {
-          <strong class="small">{{ t().delayed }}</strong>
-        } @else {
-          <span class="live">{{ t().live }}</span>
-        }
-      } @else if (state().error === 'unavailable') {
+      @if (state().error === 'unavailable') {
         <app-not-found />
-      } @else {
-        <p>{{ state().error ? t().requestFailed : t().loading }}</p>
+      } @else if (state().error) {
+        <p class="notice problem">{{ state().data ? t().delayed : t().requestFailed }}</p>
+      } @else if (!state().data) {
+        <p>{{ t().loading }}</p>
       }
     </div>
   `,
-  styles: `
-    strong {
-      color: var(--red);
-    }
-    .live {
-      color: var(--green);
-      display: inline-flex;
-      gap: 0.4rem;
-      align-items: center;
-      font-size: 0.875rem;
-      font-weight: 700;
-    }
-    .live::before {
-      content: '';
-      width: 0.5rem;
-      height: 0.5rem;
-      border-radius: 50%;
-      background: #09875e;
-    }
-  `,
+  styles: 'p { margin-bottom: 1rem; }',
 })
 export class Status {
   readonly state = input.required<Feed<unknown>>();

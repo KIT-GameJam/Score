@@ -77,6 +77,20 @@ describe('owner dashboard', () => {
     expect(page.textContent).not.toContain('prefix');
   });
 
+  it('shows the active jam outside the selector for identical long game titles', async () => {
+    const title = 'A'.repeat(120);
+    const autumn = { id: 5, name: 'Autumn' };
+    await signIn([
+      { ...game, title },
+      { ...game, title, id: 12, jam: autumn },
+    ]);
+    expect(page.querySelector('app-settings')?.textContent).toContain(jam.name);
+    store.select(12);
+    await component.whenStable();
+    expect(page.querySelector('app-settings')?.textContent).toContain(autumn.name);
+    expect(page.querySelector('app-settings')?.textContent).not.toContain(jam.name);
+  });
+
   it('keeps saved controls in sync with the server across later achievement writes', async () => {
     await signIn();
     const title = page.querySelector<HTMLInputElement>('[name=title]')!;
@@ -129,6 +143,78 @@ describe('owner dashboard', () => {
     expect(page.textContent).not.toContain('Do not display server text');
   });
 
+  it('opens the achievement editor on demand, preserves a failed draft and restores focus', async () => {
+    await signIn();
+    const add = page.querySelector<HTMLButtonElement>('[aria-controls="achievement-editor"]')!;
+    const editor = page.querySelector<HTMLElement>('#achievement-editor')!;
+    expect(editor.querySelector('form')).toBeNull();
+    add.click();
+    await component.whenStable();
+    const id = editor.querySelector<HTMLInputElement>('[name=identifier]')!;
+    const name = editor.querySelector<HTMLInputElement>('[name=name]')!;
+    expect(add.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(id);
+    const save = editor.querySelector<HTMLButtonElement>('.primary')!;
+    expect(save.textContent?.trim()).toBe('Save achievement');
+    id.value = 'not valid';
+    id.dispatchEvent(new Event('input'));
+    await component.whenStable();
+    save.click();
+    await component.whenStable();
+    expect(id.getAttribute('aria-invalid')).toBe('true');
+    expect(editor.querySelector('#id-help[role=alert]')?.textContent).toContain('1–64');
+    http.expectNone(url + '/achievements');
+    id.value = 'reach_5';
+    id.dispatchEvent(new Event('input'));
+    name.value = 'Another badge';
+    name.dispatchEvent(new Event('input'));
+    await component.whenStable();
+    expect(id.getAttribute('aria-invalid')).toBeNull();
+    save.click();
+    http
+      .expectOne(url + '/achievements')
+      .flush(
+        { error: { code: 'duplicate_achievement' } },
+        { status: 400, statusText: 'Duplicate' },
+      );
+    await component.whenStable();
+    expect(page.querySelector('[role=alert]')?.textContent).toContain('already in use');
+    expect(name.value).toBe('Another badge');
+    id.value = 'reach_10';
+    id.dispatchEvent(new Event('input'));
+    await component.whenStable();
+    save.click();
+    const request = http.expectOne(url + '/achievements');
+    const badge = { identifier: 'reach_10', name: 'Another badge', description: '' };
+    expect(request.request.body).toEqual({ ...badge, create: true });
+    request.flush({ ...game, achievements: [...game.achievements, badge] });
+    await component.whenStable();
+    expect(page.querySelector('[role=status]')?.textContent).toContain('Changes saved');
+    expect(editor.querySelector('form')).toBeNull();
+    expect(document.activeElement).toBe(add);
+    expect(page.textContent).toContain('Another badge');
+  });
+
+  it('keeps existing achievement identifiers fixed and discards cancelled edits', async () => {
+    await signIn();
+    const edit = page.querySelector<HTMLButtonElement>('[aria-label="Edit · High five"]')!;
+    edit.click();
+    await component.whenStable();
+    const editor = page.querySelector<HTMLElement>('#achievement-editor')!;
+    expect(editor.querySelector<HTMLInputElement>('[name=identifier]')?.readOnly).toBe(true);
+    const name = editor.querySelector<HTMLInputElement>('[name=name]')!;
+    expect(document.activeElement).toBe(name);
+    name.value = 'Draft';
+    name.dispatchEvent(new Event('input'));
+    await component.whenStable();
+    editor.querySelector<HTMLButtonElement>('button[type=button]')!.click();
+    await component.whenStable();
+    expect(document.activeElement).toBe(edit);
+    expect(page.querySelector('li h3')?.textContent).toBe('High five');
+    expect(editor.querySelector('form')).toBeNull();
+    http.expectNone(url + '/achievements');
+  });
+
   it('reveals a new key only in the dialog and keeps only metadata in state', async () => {
     await signIn();
     page.querySelector<HTMLButtonElement>('[aria-label="Create key · Development"]')!.click();
@@ -150,7 +236,11 @@ describe('owner dashboard', () => {
 
   it('asks before resetting and always limits resets to development', async () => {
     await signIn();
-    const reset = page.querySelector<HTMLButtonElement>('app-access section:last-child button')!;
+    const details = page.querySelector<HTMLDetailsElement>('app-access details')!;
+    expect(details.open).toBe(false);
+    details.querySelector('summary')!.click();
+    expect(details.open).toBe(true);
+    const reset = details.querySelector('button')!;
     reset.click();
     await component.whenStable();
     const prompt = document.querySelector<HTMLElement>('[role=dialog]')!;

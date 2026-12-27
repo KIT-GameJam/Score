@@ -8,72 +8,64 @@ import { Status } from './status';
 @Component({
   imports: [RouterLink, Status],
   template: `
-    <div class="hero">
-      <div class="stack">
-        <h1>{{ t().homeTitle }}</h1>
-        <p>{{ t().homeIntro }}</p>
-      </div>
-      <img src="podium.svg" width="480" height="240" alt="" />
-    </div>
-    @if (feed().data; as data) {
-      <div class="section-header row split">
-        <h2>{{ t().browse }}</h2>
+    <div class="columns">
+      <section>
+        <h1 class="page-header">{{ t().homeTitle }}</h1>
         <app-status [state]="feed()" />
-      </div>
-      @if (data.jams.length) {
-        <ul class="panel list">
-          @for (jam of data.jams; track jam.id) {
-            <li>
-              <a class="item" [routerLink]="['/jams', jam.id]">
-                <span class="details">
-                  <strong>{{ jam.name }}</strong>
-                  <span
-                    >{{ t().games }} <b>{{ i18n.number(jam.game_count) }}</b></span
-                  >
-                  <span
-                    >{{ t().players }} <b>{{ i18n.number(jam.player_count) }}</b></span
-                  >
-                </span>
-              </a>
-            </li>
+        @if (feed().data; as data) {
+          @if (data.jams.length) {
+            <table class="directory" [attr.aria-label]="t().jams">
+              <thead>
+                <tr>
+                  <th scope="col">{{ t().jam }}</th>
+                  <th scope="col">{{ t().games }}</th>
+                  <th scope="col">{{ t().players }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (jam of data.jams; track jam.id) {
+                  <tr>
+                    <th scope="row">
+                      <a [routerLink]="['/jams', jam.id]">{{ jam.name }}</a>
+                    </th>
+                    <td>{{ i18n.number(jam.game_count) }}</td>
+                    <td>{{ i18n.number(jam.player_count) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          } @else {
+            <div class="empty">
+              <h2>{{ t().noJams }}</h2>
+              <p>{{ t().noJamsText }}</p>
+            </div>
           }
-        </ul>
-      } @else {
-        <div class="panel empty">
-          <h2>{{ t().noJams }}</h2>
-          <p>{{ t().noJamsText }}</p>
-        </div>
-      }
-    } @else {
-      <app-status [state]="feed()" />
-    }
+        }
+      </section>
+      <aside class="stack">
+        <img src="podium.svg" width="192" height="96" alt="" />
+        <h2>{{ t().scoring }}</h2>
+        <p>{{ t().homeIntro }}</p>
+        <p>{{ t().pointsHint }}</p>
+        <a routerLink="/dashboard">{{ t().registerLink }}</a>
+      </aside>
+    </div>
   `,
   styles: `
-    .details {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 8rem 9rem;
-      align-items: center;
-      gap: 1rem;
+    aside {
+      font-size: 0.96rem;
+      gap: 0.75rem;
     }
-    .details > span {
-      color: var(--muted);
-      font-size: 0.92rem;
+    aside a {
+      width: fit-content;
+      font-weight: 600;
     }
-    b {
-      color: var(--ink);
-      margin-left: 0.3rem;
+    img {
+      margin-bottom: 0.45rem;
     }
-    strong {
-      font-size: 1.2rem;
-      letter-spacing: -0.03em;
-    }
-    @media (max-width: 40rem) {
-      .details {
-        grid-template-columns: auto 1fr;
-        gap: 0.2rem 1rem;
-      }
-      strong {
-        grid-column: span 2;
+    @media (max-width: 48rem) {
+      img {
+        display: none;
       }
     }
   `,

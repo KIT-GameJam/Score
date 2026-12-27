@@ -12,25 +12,31 @@ import { ActionDialog, DialogData } from './dialog';
   imports: [Notice],
   templateUrl: './access.html',
   styles: `
-    .list li {
-      padding-block: 0.8rem;
+    .key {
+      padding-block: 0.7rem;
     }
-    .list li:last-child {
+    .key:first-child {
+      padding-top: 0;
+    }
+    .key:last-child {
       padding-bottom: 0;
     }
-    .key {
-      display: grid;
-      gap: 0.5rem;
+    .key .row {
+      gap: 0.6rem;
     }
-    .key code {
-      white-space: nowrap;
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    details[open] summary {
+      margin-bottom: 0.85rem;
     }
     .scope {
       display: flex;
       align-items: start;
       gap: 0.6rem;
       font-size: 0.94rem;
-      font-weight: 550;
+      font-weight: 400;
       cursor: pointer;
     }
     .scope input {
