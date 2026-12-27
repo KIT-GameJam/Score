@@ -106,9 +106,14 @@ key and audit data. They cannot restore a deployment. Preserve the named
 PostgreSQL and Caddy volumes. Changing the password in `.env` alone does
 not change an initialized PostgreSQL account.
 
-After reviewing version-specific changes, check out the desired revision,
-run `docker compose up --build --wait --wait-timeout 180` and repeat the
-checks above. If startup fails, inspect `docker compose ps -a` and
+After reviewing version-specific changes, check out the desired revision
+and run `docker compose up --build --wait --wait-timeout 180`. If
+`Caddyfile` changed, also run
+`docker compose up --no-deps --force-recreate --wait proxy`. This reloads
+the bind-mounted configuration even when the image is unchanged and keeps
+the certificate volumes. Repeat the checks above.
+
+If startup fails, inspect `docker compose ps -a` and
 `docker compose logs --tail 100 migrate app proxy db`. Avoid publishing
 raw logs. Keep the previous revision and its matching backup until the
 new version has been verified.

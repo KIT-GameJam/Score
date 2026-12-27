@@ -21,7 +21,9 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U score -d score"]
+      # The temporary server during first initialization listens on a Unix
+      # socket only. Wait for the TCP listener used by the migration job.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "score", "-d", "score"]
       interval: 5s
       timeout: 5s
       retries: 12

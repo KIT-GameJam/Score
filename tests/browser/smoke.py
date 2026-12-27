@@ -242,7 +242,7 @@ def main():
         ITCH_CLIENT_ID="",
     )
 
-    def compose(*args, capture=False, script=None):
+    def compose(*args, capture=False, script=None, check=True):
         command = [
             "docker",
             "compose",
@@ -258,7 +258,7 @@ def main():
         ]
         return subprocess.run(
             command,
-            check=True,
+            check=check,
             cwd=ROOT,
             env=env,
             input=script,
@@ -294,6 +294,13 @@ def main():
             check_game(page, port, seed["key"], lambda: django(EXHAUST))
             check_site(page, port, seed)
             browser.close()
+    except Exception:
+        # CI's other stack uses a different project and has no browser traffic.
+        compose("ps", "-a", check=False)
+        compose(
+            "logs", "--no-color", "--tail", "40", "migrate", "app", "proxy", check=False
+        )
+        raise
     finally:
         compose("down", "--volumes", "--remove-orphans", "--rmi", "local")
 
