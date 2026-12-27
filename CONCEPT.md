@@ -10,7 +10,7 @@ Judging or grading jam entries is outside its scope.
 
 See the [specifications](docs/specs/README.md) for individual features,
 acceptance criteria and open decisions. The [architecture](ARCHITECTURE.md)
-describes the proposed technical design.
+describes the implementation.
 
 ## Game jams
 

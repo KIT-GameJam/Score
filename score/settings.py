@@ -80,6 +80,8 @@ INSTALLED_APPS = [
 
 AUTH_USER_MODEL = "jams.User"
 GAME_REQUESTS_PER_MINUTE = 600
+ITCH_CLIENT_ID = os.getenv("ITCH_CLIENT_ID", "").strip()
+LOCAL_GAME_API = "http://api.localhost:8000/v1" if DEBUG else None
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",

@@ -7,6 +7,12 @@ The registration is immediately available without administrator approval.
 The developer is its sole owner for the initial release. Participation in
 an external itch.io jam is not checked initially.
 
+The [sign-in flow](../deployment.md#organizer-access-and-sign-in) uses a
+server-side session and itch.io's numeric user ID. A changed username
+updates the display name. Matching a local account's username never
+grants access to that account. The profile request is the only itch.io
+API access required.
+
 The dashboard lets owners configure their game, achievements, high-score
 unit and sorting direction. It offers [integration downloads](05-integrations.md)
 and two game keys using the same API.

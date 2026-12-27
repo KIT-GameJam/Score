@@ -1,0 +1,352 @@
+@use '@angular/material' as mat;
+@import '@fontsource-variable/space-grotesk/index.css';
+
+:root {
+  @include mat.theme(
+    (
+      color: mat.$red-palette,
+      typography: 'Space Grotesk Variable',
+      density: -1,
+    )
+  );
+
+  --paper: #fffaf4;
+  --ink: #252334;
+  --muted: #635e6d;
+  --rule: #ded8d2;
+  --red: #bd302b;
+  --coral: #ff6556;
+  --wash: #f7f3ed;
+  --gold: #ffdb77;
+  --focus: #195eae;
+  --green: #08684d;
+  --radius: 0.7rem;
+  font:
+    500 100%/1.5 'Space Grotesk Variable',
+    system-ui,
+    sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+body,
+h1,
+h2,
+h3,
+p,
+ul {
+  margin: 0;
+}
+h1,
+h2,
+h3 {
+  line-height: 1.13;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+h1 {
+  font-size: clamp(2rem, 4vw, 3rem);
+}
+h2 {
+  font-size: 1.4rem;
+}
+h3 {
+  font-size: 1.12rem;
+}
+a {
+  color: var(--red);
+  text-underline-offset: 0.18em;
+}
+a:hover {
+  text-decoration-thickness: 2px;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  min-width: 0;
+  max-width: 100%;
+}
+button,
+select {
+  cursor: pointer;
+}
+button:disabled,
+select:disabled {
+  opacity: 0.64;
+  cursor: default;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+input,
+textarea,
+select {
+  display: block;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid #948f98;
+  border-radius: 0.4rem;
+  background: white;
+  width: 100%;
+  font-weight: 500;
+}
+textarea {
+  resize: vertical;
+}
+.ng-touched.ng-invalid:not(form) {
+  border-color: var(--red);
+}
+label {
+  display: grid;
+  gap: 0.3rem;
+  font-weight: 700;
+  min-width: 0;
+}
+small,
+.small {
+  font-size: 0.875rem;
+}
+.muted,
+small {
+  color: var(--muted);
+}
+strong {
+  font-weight: 700;
+}
+code {
+  font:
+    500 0.9rem/1.5 ui-monospace,
+    monospace;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.wrap {
+  width: min(calc(100% - 2rem), 68rem);
+  margin-inline: auto;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+.split {
+  justify-content: space-between;
+}
+.stack {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+.tight {
+  gap: 0.45rem;
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(1rem, 3vw, 2rem);
+}
+.panel {
+  background: white;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  box-shadow: 0 2px 0 rgb(37 35 52 / 5%);
+}
+.pad {
+  padding: clamp(1rem, 2.4vw, 1.5rem);
+}
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.7rem;
+  padding: 0.5rem 1rem;
+  font-weight: 700;
+  border: 1px solid var(--ink);
+  border-radius: 0.45rem;
+  color: var(--ink);
+  background: white;
+  text-decoration: none;
+  transition: background 0.12s;
+  &:enabled:hover,
+  &[href]:hover {
+    background: var(--wash);
+  }
+  &.primary {
+    background: var(--red);
+    border-color: var(--red);
+    color: white;
+    &:enabled:hover,
+    &[href]:hover {
+      background: #972722;
+    }
+  }
+  &.danger {
+    border-color: var(--red);
+    color: var(--red);
+    &:enabled:hover {
+      background: #fff0eb;
+    }
+  }
+  &.small {
+    padding: 0.36rem 0.7rem;
+    min-height: 2.15rem;
+  }
+}
+.notice {
+  font-size: 0.94rem;
+  border-left: 4px solid;
+  border-radius: 0.25rem;
+  padding: 0.75rem 1rem;
+  color: var(--green);
+  background: #e2f5ee;
+}
+.problem {
+  color: var(--red);
+  background: #fff0eb;
+}
+.empty {
+  padding: 2rem 1.25rem;
+  text-align: center;
+  color: var(--muted);
+}
+.empty h2 {
+  margin-bottom: 0.45rem;
+  color: var(--ink);
+}
+.hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+  margin-block: 0.3rem clamp(1.5rem, 4vw, 3rem);
+  h1 {
+    font-size: clamp(2.3rem, 5.4vw, 4rem);
+    line-height: 1.04;
+    letter-spacing: -0.06em;
+    text-wrap: balance;
+  }
+  p {
+    color: var(--muted);
+    max-width: 53ch;
+    font-size: 1.08rem;
+    text-wrap: pretty;
+  }
+  img {
+    width: 42%;
+    height: auto;
+    flex: none;
+  }
+}
+.page-header {
+  margin-bottom: 1.8rem;
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+  & a {
+    width: fit-content;
+    color: var(--muted);
+    font-size: 0.94rem;
+    font-weight: 650;
+  }
+  & a:hover {
+    color: var(--red);
+  }
+}
+.section-header {
+  margin-bottom: 0.8rem;
+}
+.count {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--muted);
+  padding: 0.08rem 0.56rem;
+  background: var(--wash);
+  border: 1px solid var(--rule);
+  border-radius: 1rem;
+}
+.list {
+  list-style: none;
+  padding: 0;
+}
+.list > li + li {
+  border-top: 1px solid var(--rule);
+}
+.list > li:first-child,
+.list > li:first-child > a {
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
+}
+.list > li:last-child,
+.list > li:last-child > a {
+  border-bottom-left-radius: inherit;
+  border-bottom-right-radius: inherit;
+}
+.item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 1rem 1.2rem;
+  text-decoration: none;
+  color: var(--ink);
+  > :first-child {
+    flex: 1;
+  }
+  &:hover {
+    background: var(--wash);
+  }
+  &:hover strong {
+    color: var(--red);
+  }
+  &::after {
+    content: '→';
+    font-size: 1.45rem;
+    line-height: 1;
+    font-weight: 600;
+  }
+}
+@media (max-width: 46rem) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.7rem;
+  }
+  .hero {
+    display: grid;
+    gap: 1rem;
+    img {
+      width: min(80%, 19rem);
+      margin-inline: auto;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

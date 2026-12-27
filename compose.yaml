@@ -5,6 +5,7 @@ x-app: &app
     DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Generate a DJANGO_SECRET_KEY}
     SITE_HOST: ${SITE_HOST:?Set SITE_HOST}
     API_HOST: ${API_HOST:?Set API_HOST}
+    ITCH_CLIENT_ID: ${ITCH_CLIENT_ID:-}
     POSTGRES_DB: score
     POSTGRES_USER: score
     POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Generate a POSTGRES_PASSWORD}
@@ -20,7 +21,9 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U score -d score"]
+      # The temporary server during first initialization listens on a Unix
+      # socket only. Wait for the TCP listener used by the migration job.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "score", "-d", "score"]
       interval: 5s
       timeout: 5s
       retries: 12
@@ -53,7 +56,7 @@ services:
       start_period: 15s
 
   proxy:
-    image: caddy:2-alpine
+    build: ./frontend
     restart: unless-stopped
     environment:
       SITE_HOST: ${SITE_HOST}

@@ -1,6 +1,6 @@
 # Score specifications
 
-[Concept](../../CONCEPT.md) · [Proposed architecture](../../ARCHITECTURE.md)
+[Concept](../../CONCEPT.md) · [Architecture](../../ARCHITECTURE.md)
 
 **Current version · 0.1.0.** Breaking changes are allowed. Development
 starts from a fresh database. No upgrade migrations or backward compatibility
@@ -21,9 +21,9 @@ expected behavior. Implementation status will live in GitHub.
 | S06 | [Public website and live standings](06-public-site.md) | S01–S03 |
 | S07 | [Administration and moderation](07-moderation.md) | S01–S03 |
 
-Start with the deployment skeleton and one end-to-end path through S01–S05.
-Use a development key to look up a name, confirm participation and submit
-progress from an embedded game. This tests browser compatibility early.
+The [browser checks](05-integrations.md#browser-checks) exercise the
+development-key path through S01–S05 and the live website. Track remaining
+real engine and hosting checks separately from the local emulation.
 
 ## Decisions to settle before the affected features ship
 
