@@ -20,7 +20,8 @@ engine clients in the dashboard. Organizers use Django admin.
 
 ## Development
 
-Use Python 3.14 in a virtual environment. Opt in to local settings with
+Use Python 3.15 in a virtual environment to match Docker and CI. Python
+3.14 also works for local development. Opt in to local settings with
 `$env:SCORE_ENV = "development"` in PowerShell or
 `export SCORE_ENV=development` in a POSIX shell. Without that setting,
 Django requires production configuration. From the repository root run
