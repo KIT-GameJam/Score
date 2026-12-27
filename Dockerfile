@@ -11,4 +11,5 @@ RUN DJANGO_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_hex(48))
     POSTGRES_DB=build POSTGRES_USER=build POSTGRES_PASSWORD=build \
     python manage.py collectstatic --noinput
 USER score
-CMD ["gunicorn", "score.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "2", "--threads", "4", "--access-logfile", "-", "--no-control-socket"]
+# Log paths without OAuth codes, state or player names from query strings.
+CMD ["gunicorn", "score.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "2", "--threads", "4", "--access-logfile", "-", "--access-logformat", "%(t)s %(m)s %(U)s %(s)s %(L)s", "--no-control-socket"]

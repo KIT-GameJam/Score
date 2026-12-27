@@ -1,0 +1,120 @@
+"""Anonymous production reads. Keep development data out of all aggregates."""
+
+from django.db.models import Count, Prefetch
+from django.http import Http404
+from django.shortcuts import get_object_or_404
+from ninja import Router
+
+from jams import queries, services
+from jams.models import Environment, Game, Jam, Participation, Unlock
+
+router = Router(auth=None)
+
+
+def jam_info(jam):
+    return {"id": jam.pk, "name": jam.name}
+
+
+def production():
+    return Participation.objects.active().filter(
+        player__environment=Environment.PRODUCTION
+    )
+
+
+@router.get("/jams")
+def jams(request):
+    games = dict(Game.objects.active().values_list("jam_id").annotate(n=Count("pk")))
+    players = dict(
+        production()
+        .values_list("game__jam_id")
+        .annotate(n=Count("player", distinct=True))
+    )
+    return {
+        "jams": [
+            {
+                **jam_info(jam),
+                "game_count": games.get(jam.pk, 0),
+                "player_count": players.get(jam.pk, 0),
+            }
+            for jam in Jam.objects.active().order_by("-pk")
+        ]
+    }
+
+
+@router.get("/jams/{jam_id}")
+def jam_detail(request, jam_id: int):
+    jam = get_object_or_404(Jam.objects.active(), pk=jam_id)
+    players = dict(
+        production()
+        .filter(game__jam=jam)
+        .values_list("game_id")
+        .annotate(n=Count("pk"))
+    )
+    return {
+        **jam_info(jam),
+        "games": [
+            {
+                "id": game.pk,
+                "title": game.title,
+                "player_count": players.get(game.pk, 0),
+            }
+            for game in jam.games.active().order_by("title", "pk")
+        ],
+        "standings": queries.standings(jam, Environment.PRODUCTION),
+    }
+
+
+@router.get("/games/{game_id}")
+def game_detail(request, game_id: int):
+    game = get_object_or_404(Game.objects.active().select_related("jam"), pk=game_id)
+    return {
+        "id": game.pk,
+        "title": game.title,
+        "jam": jam_info(game.jam),
+        **queries.leaderboard(game, Environment.PRODUCTION, limit=None),
+        "achievements": queries.achievements(game, Environment.PRODUCTION),
+    }
+
+
+@router.get("/jams/{jam_id}/players/{name}")
+def player_detail(request, jam_id: int, name: str):
+    jam = get_object_or_404(Jam.objects.active(), pk=jam_id)
+    name = services.normalize_name(name)
+    unlocks = (
+        Unlock.objects.active()
+        .select_related("achievement")
+        .order_by("achievement__identifier")
+    )
+    results = (
+        production()
+        .filter(player__jam=jam, player__name=name)
+        .select_related("game")
+        .prefetch_related(Prefetch("unlocks", queryset=unlocks, to_attr="earned"))
+        .order_by("game__title", "game_id")
+    )
+    if not results:
+        raise Http404
+    return {
+        "name": name,
+        "jam": jam_info(jam),
+        "total": sum(item.progress for item in results),
+        "games": [
+            {
+                "id": item.game_id,
+                "title": item.game.title,
+                "unit": item.game.unit,
+                "direction": item.game.direction,
+                "progress": item.progress,
+                "highscore": item.highscore,
+                "achievements": [
+                    {
+                        "identifier": entry.achievement.identifier,
+                        "name": entry.achievement.name,
+                        "description": entry.achievement.description,
+                    }
+                    for entry in item.earned
+                ],
+            }
+            for item in results
+        ],
+    }

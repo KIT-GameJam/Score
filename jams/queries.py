@@ -39,11 +39,12 @@ def leaderboard(game, environment, limit=25, offset=0):
         .order_by(order, "name")
     )
     page = board[offset:] if limit is None else board[offset : offset + limit]
+    entries = list(page)
     return {
         "unit": game.unit,
         "direction": game.direction,
-        "total": board.count(),
-        "entries": list(page),
+        "total": len(entries) if limit is None and not offset else board.count(),
+        "entries": entries,
     }
 
 
