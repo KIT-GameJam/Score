@@ -11,6 +11,7 @@ skeleton. The product features and Angular interface are planned work.
 - [Concept](CONCEPT.md)
 - [Feature specifications and acceptance checks](docs/specs/README.md)
 - [Architecture and deployment design](ARCHITECTURE.md)
+- [Contributing and required bot attribution](CONTRIBUTING.md)
 - [Implementation issues](https://github.com/KIT-GameJam/Score/issues)
 
 ## Development

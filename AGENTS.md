@@ -1,5 +1,8 @@
 # Codex attribution
 
+Follow the [contribution guidelines](CONTRIBUTING.md), including the
+mandatory bot attribution rules.
+
 For commits made with Codex in this repository, include the following Git
 trailer once at the end of the commit message.
 
