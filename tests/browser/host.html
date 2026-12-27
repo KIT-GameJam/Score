@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8">
+  <title>Cross-origin embed test</title>
+  <iframe title="Test game" width="640" height="660"
+    sandbox="allow-scripts allow-same-origin allow-pointer-lock"></iframe>
+  <script>
+    document.querySelector("iframe").src = "https://game.localhost:" + location.port;
+  </script>
+</html>

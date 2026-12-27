@@ -1,0 +1,11 @@
+import /etc/caddy/Caddyfile
+
+embed.localhost {
+	root * /srv/host
+	file_server
+}
+
+game.localhost {
+	root * /srv/game
+	file_server
+}

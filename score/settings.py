@@ -73,12 +73,17 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "whitenoise.runserver_nostatic",
     "django.contrib.staticfiles",
+    "jams",
     "gateway",
 ]
+
+AUTH_USER_MODEL = "jams.User"
+GAME_REQUESTS_PER_MINUTE = 600
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "score.hosts.route_by_host",
+    "gateway.middleware.game_requests",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",

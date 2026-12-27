@@ -5,8 +5,9 @@ Each game contributes up to 100 points to the jam standings. Players share
 arcade names across games and can see their progress, personal bests and
 achievements without registering.
 
-This repository currently contains the specifications and a Django service
-skeleton. The product features and Angular interface are planned work.
+The Django service includes registration, keys, progress, high scores,
+achievements and a [game API](docs/specs/04-game-api.md). The web dashboard
+and public standings are still in development.
 
 - [Concept](CONCEPT.md)
 - [Feature specifications and acceptance checks](docs/specs/README.md)
@@ -32,9 +33,37 @@ The development server uses SQLite. The website host serves Django admin
 at `http://localhost:8000/admin/`. The API health check at
 `http://api.localhost:8000/health` checks database connectivity.
 
-During 0.1.0, breaking changes are expected. Start with a fresh development
-database when schemas change. Django initializes its built-in tables with
-`migrate`. No project upgrade migrations are required yet.
+During 0.1.0, breaking changes are expected. Use a fresh database for the
+custom user model and initial schema. Keep any existing database you need
+separately. There is no upgrade path from the previous admin skeleton.
+
+### Try the API
+
+1. Run `python manage.py createsuperuser` and sign in to the website admin.
+2. Add a jam and a game. Select the jam and an owner, then note the game's ID.
+3. Use `python manage.py issue_game_key GAME_ID development` in a private
+   terminal. Replace `GAME_ID` with that number. Save the key securely when
+   it is shown. Only its prefix and hash are retained. Pass `--replace` to
+   revoke the current key and issue another without losing results.
+4. With the development server running, try this in a second terminal.
+   The example prompts for the key without storing it in shell history.
+
+```python
+import getpass
+import json
+from urllib.request import Request, urlopen
+
+headers = {"X-API-Key": getpass.getpass("Development key? "),
+           "Content-Type": "application/json"}
+base = "http://api.localhost:8000/v1/"
+for path, body in [("player?name=Alex", None),
+                   ("progress", b'{"name":"Alex","progress":35}')]:
+    with urlopen(Request(base + path, data=body, headers=headers), timeout=5) as reply:
+        print(json.load(reply))
+```
+
+If your operating system does not resolve `api.localhost`, map it to
+`127.0.0.1` for local development. Use HTTPS for deployed games.
 
 ## Checks and releases
 

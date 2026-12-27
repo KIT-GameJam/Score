@@ -29,21 +29,21 @@ display format, numeric scale and default direction. The owner can override
 the direction independently. Use the effective direction for both accepting
 a new best and sorting the leaderboard.
 
-Submit, store and compare integers. The proposed inclusive range is
+Submit, store and compare integers. The 0.1.0 inclusive range is
 `-9007199254740991` through `9007199254740991` so browser clients can
 represent every allowed value exactly. Convert to localized display values
-only when rendering. The following scales are proposed for the first clients.
+only when rendering. The following scales apply to the first clients.
 
 | Unit | Integer unit | Input | English display | Default |
 | --- | --- | ---: | --- | --- |
-| Points | Point | 12500 | 12,500 pts | Higher |
-| Time | Millisecond | 83456 | 01:23.456 | Lower |
-| Survival time | Millisecond | 272100 | 04:32.100 | Higher |
-| Distance, longest | Centimetre | 12550 | 125.50 m | Higher |
-| Distance, shortest | Centimetre | 320 | 3.20 m | Lower |
-| Percentage | Hundredth of a percent | 9850 | 98.50% | Higher |
-| Count | Item | 42 | 42 | Higher |
-| Currency | Hundredth of a currency unit | 1250 | 12.50 | Higher |
+| Points (`points`) | Point | 12500 | 12,500 pts | Higher |
+| Time (`time_ms`) | Millisecond | 83456 | 01:23.456 | Lower |
+| Survival time (`survival_ms`) | Millisecond | 272100 | 04:32.100 | Higher |
+| Longest distance (`distance_cm`) | Centimetre | 12550 | 125.50 m | Higher |
+| Shortest distance (`shortest_cm`) | Centimetre | 320 | 3.20 m | Lower |
+| Percentage (`percentage`) | Hundredth of a percent | 9850 | 98.50% | Higher |
+| Count (`count`) | Item | 42 | 42 | Higher |
+| Currency (`currency`) | Hundredth of a currency unit | 1250 | 12.50 | Higher |
 
 The percentage preset is independent of whole-number jam progress.
 Once a best exists, block changes to the unit or direction until the

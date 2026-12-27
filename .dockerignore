@@ -5,5 +5,7 @@
 !score/**
 !gateway/
 !gateway/**
+!jams/
+!jams/**
 **/__pycache__/
 **/*.pyc

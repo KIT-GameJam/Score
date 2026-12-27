@@ -67,3 +67,29 @@ Bound retries, report failures and keep the game playable during outages.
 - [ ] Verify Godot GDScript and Unity browser exports can read successful responses, invalid-key errors and HTTP 429 responses.
 - [ ] A timeout never blocks gameplay. Retrying a submission leaves the same result.
 - [ ] A generated client can submit integer results and unlock an achievement by ID without calling confirm first.
+
+## Browser checks
+
+From the project root with Docker Compose 2.24.4 or newer, run
+
+```sh
+python -m pip install -r tests/browser/requirements.txt
+python -m playwright install chromium --only-shell
+python tests/browser/smoke.py
+```
+
+The [smoke test](../../tests/browser/smoke.py) builds a fresh stack with
+an isolated PostgreSQL volume and a random loopback port. Chromium accepts
+Caddy's temporary local certificates in this browser context only. A
+sandboxed frame serves the [HTML fixture](../../integrations/browser/index.html)
+from a different HTTPS origin than the parent page or game API. It checks
+lookup, confirmation, direct submission, 400, 401, 429, offline failure
+and retry after a lost response. The stack and its volumes are removed on exit.
+
+For the hosted check, zip just `index.html` at the archive root and use a
+restricted itch.io HTML project. Run it inside the embedded player against
+an accessible test API over HTTPS. Enter the API base ending in `/v1` and a
+temporary development key in the form. Repeat the checks, use the browser's
+offline mode for loss of connectivity, then revoke the key. Never upload
+credentials. Record the browser, runtime and result separately for the HTML
+fixture and each engine export.

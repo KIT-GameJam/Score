@@ -56,10 +56,10 @@ and converts ASCII letters to uppercase before every lookup or write.
 PostgreSQL enforces the stored format and uniqueness within the jam and
 environment.
 
-Before creating persistent developer records in S01, introduce a project
-user model based on Django's `AbstractUser` and set `AUTH_USER_MODEL`.
-Keep arcade names separate from developer accounts. The current admin
-skeleton uses Django's built-in user on a disposable database.
+`jams.User` extends Django's `AbstractUser` and is the project's
+`AUTH_USER_MODEL`. Arcade names are separate from developer accounts.
+Django uses an initial migration for the fresh schema, including the
+swappable user dependency required by the admin.
 
 Create participation explicitly or atomically with the first accepted result.
 Store best progress and an optional integer personal best on the participation
