@@ -1,4 +1,4 @@
-FROM node:24-slim AS source
+FROM node:26-slim AS source
 WORKDIR /web
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN npm install -g "$(node -p 'require("./package.json").packageManager')" \

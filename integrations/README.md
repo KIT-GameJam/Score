@@ -67,23 +67,60 @@ Use the standalone [browser fixture](browser/index.html) with a disposable
 game on a test deployment. The fixture asks for the key at runtime and
 sends it only in the request header. Each button sends one request.
 
+For a ZIP with only `index.html` at its root, run the following from the
+repository root. Choose a new output path and check the archive listing
+before uploading it.
+
+```sh
+python -m zipfile -c ../score-browser-test.zip integrations/browser/index.html
+python -m zipfile -l ../score-browser-test.zip
+```
+
 1. Serve the fixture from a second HTTPS origin. Also preview it on a
    private [itch.io HTML project](https://itch.io/docs/creators/html5)
-   by uploading the single HTML file and choosing an embedded viewport.
+   by uploading the ZIP and choosing an embedded viewport.
 2. Verify the API host, enter the HTTPS address ending in `/v1` and a
    development key. Look up a fresh name twice. Both flags should stay
    false. Confirm it, then repeat the lookup with different capitalization.
    Expect the uppercase name, both flags true and progress zero.
 3. Use a second fresh name and submit progress directly. Resend the same
    value, then submit a lower one. Both retain the highest percentage.
-4. Enter an invalid key and expect HTTP 401 with `invalid_key`. On an
-   isolated deployment configured with a small test quota, exhaust it and
-   verify HTTP 429, `rate_limited` and a visible `retry_after` value.
+4. Enter an invalid key and expect HTTP 401 with `invalid_key`. Restore
+   the development key and use the [short quota check](#checking-http-429).
+   Wait for the reported delay before continuing.
 5. In browser developer tools choose offline mode, send a request and
    check for `network_error`. Restore networking. Use throttling and a
    short timeout to interrupt a submission, then resend it with a normal
    timeout. Verify the retained progress with a lookup.
-6. Repeat in actual Godot and Unity web builds. Upload each complete web
-   build as a ZIP with `index.html` at its root. Check the in-game success
-   and error handlers. Record browser, engine version, origin and outcomes,
-   leaving credentials out of evidence. Revoke the disposable key afterwards.
+6. Repeat in actual Godot and Unity web builds. The [Unity test
+   component](unity/README.md) works in a blank scene. Upload each complete
+   web build as a ZIP with `index.html` at its root to a restricted project.
+   Check the in-game success and error handlers. Record browser, engine
+   version, origin and outcomes, leaving credentials out of evidence.
+   Revoke each disposable key afterwards.
+
+## Checking HTTP 429
+
+On an isolated test deployment, an organizer can leave three requests
+on a single development key for the next minute. This avoids generating
+hundreds of requests. Pause other use of this key. Open
+`docker compose exec app python manage.py shell` and replace `GAME_ID`
+with the test game's numeric ID from admin and `PREFIX` with the eight
+characters visible in the dashboard. Keep the full key out of the shell.
+
+```python
+from django.conf import settings
+from django.utils import timezone
+from jams.models import GameKey
+
+GameKey.objects.active().filter(
+    game_id=int("GAME_ID"), environment="development", prefix="PREFIX"
+).update(window_start=timezone.now(), requests=settings.GAME_REQUESTS_PER_MINUTE - 3)
+```
+
+Expect one updated row. If the count is zero, verify the game, key and
+deployment before continuing. Within a minute send four valid requests
+using that key, such as four lookups. The fourth should return HTTP 429
+with `rate_limited` and a positive `Retry-After` delay in seconds. Wait
+that long, then check that a lookup succeeds. The normal quota resumes
+automatically. Other keys keep their existing budgets.
