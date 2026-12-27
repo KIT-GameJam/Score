@@ -9,5 +9,11 @@
 !jams/**
 !moderation/
 !moderation/**
+!integrations/
+!integrations/**
 **/__pycache__/
 **/*.pyc
+**/.env
+**/.env.*
+**/score.key
+**/score-key.txt

@@ -53,8 +53,9 @@ credential delivered to a player as discoverable and limit its permissions
 to the [game API](04-game-api.md).
 
 Use asynchronous HTTPS requests. Allow cross-origin requests on game routes
-without cookies. Handle preflight for JSON and `X-API-Key` without requiring
-a key on the preflight itself. Apply CORS headers to error responses too.
+without cookies. Handle preflight for JSON, `X-API-Key` and the
+[`X-Unity-Version` header](https://docs.unity.com/en-us/engine/6000.6/script-reference/unityengine/networking/unitywebrequest/setrequestheader)
+without requiring a key on the preflight itself. Apply CORS headers to error responses too.
 Bound retries, report failures and keep the game playable during outages.
 
 ## Acceptance checks
@@ -69,6 +70,9 @@ Bound retries, report failures and keep the game playable during outages.
 - [ ] A generated client can submit integer results and unlock an achievement by ID without calling confirm first.
 
 ## Browser checks
+
+The [client guide](../../integrations/README.md) includes key configuration,
+native and web tests, and a checklist for live itch.io verification.
 
 From the project root with Docker Compose 2.24.4 or newer, run
 

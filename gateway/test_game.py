@@ -225,11 +225,12 @@ class GameAPITests(TestCase):
             secure=True,
             HTTP_X_API_KEY="",
             HTTP_ACCESS_CONTROL_REQUEST_METHOD="POST",
-            HTTP_ACCESS_CONTROL_REQUEST_HEADERS="x-api-key,content-type",
+            HTTP_ACCESS_CONTROL_REQUEST_HEADERS="x-api-key,content-type,x-unity-version",
         )
         self.assertEqual(preflight.status_code, 204)
         self.assert_cors(preflight)
         self.assertIn("X-API-Key", preflight["Access-Control-Allow-Headers"])
+        self.assertIn("X-Unity-Version", preflight["Access-Control-Allow-Headers"])
         self.assertEqual(self.get("achievements").status_code, 200)
         self.assertEqual(self.post("player/confirm", {"name": "ABC"}).status_code, 200)
         limited = self.client.get(

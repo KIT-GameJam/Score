@@ -10,7 +10,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def main():
     errors = []
-    for path in [*ROOT.glob("*.md"), *(ROOT / "docs").rglob("*.md")]:
+    for path in [
+        *ROOT.glob("*.md"),
+        *(ROOT / "docs").rglob("*.md"),
+        *(ROOT / "integrations").glob("*.md"),
+        *(ROOT / "frontend").glob("*.md"),
+    ]:
         source = path.read_text(encoding="utf-8")
         for link in re.findall(r"\]\(([^)\s]+)\)", source):
             target = urlsplit(link)
@@ -19,7 +24,8 @@ def main():
             file = (path.parent / unquote(target.path)).resolve()
             if not file.is_relative_to(ROOT) or not file.exists():
                 errors.append(f"{path.name} has a broken link to {link}")
-        for example in re.findall(r"^```json\n(.*?)^```", source, re.M | re.S):
+        examples = re.findall(r"^```json\n(.*?)^```", source, re.MULTILINE | re.DOTALL)
+        for example in examples:
             try:
                 json.loads(example)
             except json.JSONDecodeError as error:
