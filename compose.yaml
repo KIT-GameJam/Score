@@ -12,14 +12,16 @@ x-app: &app
 
 services:
   db:
-    image: postgres:17-alpine
+    image: postgres:19-alpine
     restart: unless-stopped
     environment:
       POSTGRES_DB: score
       POSTGRES_USER: score
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Generate a POSTGRES_PASSWORD}
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      # PostgreSQL 18+ stores clusters below this directory by major version.
+      # Leave any previous PostgreSQL 17 volume intact for backup and rollback.
+      - postgres19_data:/var/lib/postgresql
     healthcheck:
       # The temporary server during first initialization listens on a Unix
       # socket only. Wait for the TCP listener used by the migration job.
@@ -73,6 +75,6 @@ services:
       - caddy_config:/config
 
 volumes:
-  postgres_data:
+  postgres19_data:
   caddy_data:
   caddy_config:

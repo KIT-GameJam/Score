@@ -18,6 +18,10 @@ engine clients in the dashboard. Organizers use Django admin.
 - [Contributing and required bot attribution](CONTRIBUTING.md)
 - [Implementation issues](https://github.com/KIT-GameJam/Score/issues)
 
+**Upgrading an existing Compose installation?** PostgreSQL 19 starts on a
+new volume. Follow the [PostgreSQL 17 upgrade steps](docs/deployment.md#moving-from-postgresql-17)
+before starting the new stack if you want to keep existing results.
+
 ## Development
 
 Use Python 3.14 in a virtual environment. Opt in to local settings with
