@@ -7,5 +7,7 @@
 !gateway/**
 !jams/
 !jams/**
+!moderation/
+!moderation/**
 **/__pycache__/
 **/*.pyc

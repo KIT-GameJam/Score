@@ -32,7 +32,7 @@ progress from an embedded game. This tests browser compatibility early.
 | Project | Choose the final name. |
 | [Units](03-scoring.md) | Confirm the proposed integer range, scales and currency display. |
 | [Game API](04-game-api.md) | Review the draft response shapes, limits, paging and error codes against generated clients. |
-| [Operations](07-moderation.md) | Confirm name reservation, participation after resets and handling of conflicts on undo. |
+| [Operations](07-moderation.md) | Field-test name reservation, participation after resets and the conflict messages on undo. |
 
 Possible later additions include itch.io jam membership checks, game discovery,
 team access, achievement points, icons and a moderation-only jam closure. None is a

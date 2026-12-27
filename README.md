@@ -65,6 +65,13 @@ for path, body in [("player?name=Alex", None),
 If your operating system does not resolve `api.localhost`, map it to
 `127.0.0.1` for local development. Use HTTPS for deployed games.
 
+## Moderation
+
+The [admin guide](docs/specs/07-moderation.md#operating-the-admin) covers
+the global staff permission, removal, development and production resets,
+conflicting results, undo and scoped CSV or JSON exports. A full reset
+also clears participation in the selected game and environment.
+
 ## Checks and releases
 
 ```sh

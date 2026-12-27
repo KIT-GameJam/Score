@@ -16,7 +16,23 @@ Offer a high-score-only reset for unit or direction changes as well as a
 full game reset. Enforce the same permissions on both. Show the affected
 game, environment and scope before confirmation.
 
-## Proposed rules for returning players
+## Operating the admin
+
+Use the website's `/admin/` with a superuser or an active staff account
+granted `moderation.manage_results`. One global Django group with that
+permission can manage every jam. This permission does not grant account
+management. The dashboard remains limited to the owner's own development
+resets even if the same user has admin access.
+
+Select one record in the relevant admin list, choose an action and review
+the confirmation page. Remove a jam, game, player, participation,
+achievement definition or individual unlock. Hiding a parent hides its
+children without erasing them. For a reset, select one game, then choose
+the environment and scope. To reverse a change, select the original row
+in **Moderation → Actions** and choose **Undo an action**. Every reversal
+adds its own audit entry. Direct edits and physical deletion are disabled.
+
+## Rules for returning players in 0.1.0
 
 - Removing a player reserves the uppercase name in its jam and environment
   until an administrator restores it. Keep the uniqueness constraint across
@@ -28,7 +44,11 @@ game, environment and scope before confirmation.
   that game's rarity denominator. Participation elsewhere remains intact.
 - A high-score-only reset leaves participation and rarity unchanged.
 - If an undo conflicts with new results or a unit change, block automatic
-  restoration and show the conflict for administrator review.
+  restoration and show the conflict for administrator review. Undo newer
+  nonempty resets of that game and environment first. Never overwrite a
+  replacement participation, re-awarded unlock or newer personal best.
+  A high-score-only undo preserves progress and unlocks gained in the
+  meantime. Restore hidden parents before their children.
 
 ## Exports
 
@@ -36,6 +56,13 @@ Global administrators can export jam and game results in CSV and JSON.
 Include the scope, player names, progress, integer personal bests with
 their unit identifiers and achievement unlocks. Exclude credentials,
 sessions and private account information. Keep test data separate.
+
+Select one jam or game in admin and use **Export results as CSV or JSON**.
+Choose an environment explicitly. JSON includes `scope` and `results`.
+CSV repeats the scope per row, uses an empty cell for a missing personal
+best and encodes achievement identifiers as a JSON array. Both filenames
+identify the scope even for an empty export. One row represents one
+visible participation, including a confirmed name with zero progress.
 
 ## Acceptance checks
 
@@ -49,6 +76,4 @@ sessions and private account information. Keep test data separate.
 
 ## Open decisions
 
-- Define how undoing a reset reconciles results received since the reset.
-  Avoid silently overwriting newer results or mixing incompatible units.
 - Consider a reversible manual closure for moderation only.

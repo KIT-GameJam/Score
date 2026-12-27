@@ -1,6 +1,14 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
+from moderation.actions import (
+    ManagedAdmin,
+    download_results,
+    remove_entry,
+    reset_results,
+)
+from moderation.services import can_manage
+
 from .models import (
     Achievement,
     Game,
@@ -22,24 +30,21 @@ class DeveloperAdmin(UserAdmin):
     )
 
 
-class RegisterAdmin(admin.ModelAdmin):
-    """Keep edits and removals on the validated service paths."""
-
-    def has_delete_permission(self, request, obj=None):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
+class RegisterAdmin(ManagedAdmin):
+    def has_add_permission(self, request):
+        return can_manage(request.user)
 
 
 @admin.register(Jam)
 class JamAdmin(RegisterAdmin):
+    actions = [remove_entry, download_results]
     list_display = ("id", "name", "removed_at")
     search_fields = ("name",)
 
 
 @admin.register(Game)
 class GameAdmin(RegisterAdmin):
+    actions = [remove_entry, reset_results, download_results]
     list_display = ("id", "title", "jam", "owner", "unit", "direction", "removed_at")
     list_filter = ("jam",)
     search_fields = ("title",)
@@ -52,13 +57,8 @@ class GameAdmin(RegisterAdmin):
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
 
-class InspectAdmin(RegisterAdmin):
-    def has_add_permission(self, request):
-        return False
-
-
 @admin.register(GameKey)
-class GameKeyAdmin(InspectAdmin):
+class GameKeyAdmin(ManagedAdmin):
     fields = list_display = (
         "game",
         "environment",
@@ -70,26 +70,30 @@ class GameKeyAdmin(InspectAdmin):
 
 
 @admin.register(Player)
-class PlayerAdmin(InspectAdmin):
+class PlayerAdmin(ManagedAdmin):
+    actions = [remove_entry]
     list_display = ("name", "jam", "environment", "removed_at")
     list_filter = ("jam", "environment")
     search_fields = ("name",)
 
 
 @admin.register(Participation)
-class ParticipationAdmin(InspectAdmin):
+class ParticipationAdmin(ManagedAdmin):
+    actions = [remove_entry]
     list_display = ("player", "game", "progress", "highscore", "removed_at")
     list_filter = ("game", "player__environment")
     search_fields = ("player__name",)
 
 
 @admin.register(Achievement)
-class AchievementAdmin(InspectAdmin):
+class AchievementAdmin(ManagedAdmin):
+    actions = [remove_entry]
     list_display = ("identifier", "game", "name", "removed_at")
     list_filter = ("game",)
 
 
 @admin.register(Unlock)
-class UnlockAdmin(InspectAdmin):
+class UnlockAdmin(ManagedAdmin):
+    actions = [remove_entry]
     list_display = ("id", "participation__player", "achievement", "removed_at")
     list_filter = ("achievement__game", "participation__player__environment")
