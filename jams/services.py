@@ -77,16 +77,19 @@ def configure_game(actor, game, unit, direction=None, title=None):
         direction = UNITS[unit].direction
     if direction not in Direction.values:
         raise ValidationError("Unknown direction.", code="invalid_input")
-    if (game.unit, game.direction) != (unit, direction):
-        # A hidden player may be restored later. Only a board reset or a
-        # removed participation makes its best safe to disregard.
-        if game.participations.filter(
+    # A hidden player may be restored later. Only a board reset or a
+    # removed participation makes its best safe to disregard.
+    ranking_changed = (game.unit, game.direction) != (unit, direction)
+    if (
+        ranking_changed
+        and game.participations.filter(
             removed_at=None, highscore__isnull=False
-        ).exists():
-            raise ValidationError(
-                "Reset populated boards before changing units or direction.",
-                code="board_not_empty",
-            )
+        ).exists()
+    ):
+        raise ValidationError(
+            "Reset populated boards before changing units or direction.",
+            code="board_not_empty",
+        )
     if title is not None:
         game.title = _text(title, 120)
     game.unit = unit

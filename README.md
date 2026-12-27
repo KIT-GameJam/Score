@@ -32,8 +32,8 @@ python manage.py test
 python manage.py runserver
 ```
 
-The development server uses SQLite. The website host serves Django admin
-at `http://localhost:8000/admin/`. The API health check at
+The development server uses SQLite 3.37 or newer. The website host serves
+Django admin at `http://localhost:8000/admin/`. The API health check at
 `http://api.localhost:8000/health` checks database connectivity.
 
 During 0.1.0, breaking changes are expected. Use a fresh database for the
@@ -80,11 +80,15 @@ import getpass
 import json
 from urllib.request import Request, urlopen
 
-headers = {"X-API-Key": getpass.getpass("Development key? "),
-           "Content-Type": "application/json"}
+headers = {
+    "X-API-Key": getpass.getpass("Development key? "),
+    "Content-Type": "application/json",
+}
 base = "http://api.localhost:8000/v1/"
-for path, body in [("player?name=Alex", None),
-                   ("progress", b'{"name":"Alex","progress":35}')]:
+for path, body in [
+    ("player?name=Alex", None),
+    ("progress", b'{"name":"Alex","progress":35}'),
+]:
     with urlopen(Request(base + path, data=body, headers=headers), timeout=5) as reply:
         print(json.load(reply))
 ```

@@ -46,6 +46,7 @@ class GodotTests(GameServer):
         env.pop("SCORE_API_KEY", None)
         run = subprocess.run(
             args,
+            check=False,  # Include the engine's output in the assertion below.
             cwd=self.project,
             env=env,
             timeout=90,

@@ -24,7 +24,7 @@ class ItchLoginTests(TestCase):
         self.assertEqual(
             (dest.scheme, dest.netloc, dest.path), ("https", "itch.io", "/user/oauth")
         )
-        query = dict((k, v[0]) for k, v in parse_qs(dest.query).items())
+        query = {key: values[0] for key, values in parse_qs(dest.query).items()}
         self.assertEqual(query["client_id"], settings.ITCH_CLIENT_ID)
         self.assertEqual(query["response_type"], "code")
         self.assertEqual(

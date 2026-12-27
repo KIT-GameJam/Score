@@ -64,9 +64,11 @@ class RegistrationTests(JamCase):
                 (rotate_key, (DEV,)),
                 (revoke_key, (DEV,)),
             ]:
-                with self.subTest(operation=operation.__name__, actor=actor):
-                    with self.assertRaises(PermissionDenied):
-                        operation(actor, self.game, *args)
+                with (
+                    self.subTest(operation=operation.__name__, actor=actor),
+                    self.assertRaises(PermissionDenied),
+                ):
+                    operation(actor, self.game, *args)
         self.assertIsNotNone(resolve_key(raw))
         self.assertFalse(self.game.achievements.exists())
         self.game.refresh_from_db()
