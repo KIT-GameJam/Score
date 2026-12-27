@@ -1,0 +1,75 @@
+x-app: &app
+  build: .
+  environment:
+    SCORE_ENV: production
+    DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Generate a DJANGO_SECRET_KEY}
+    SITE_HOST: ${SITE_HOST:?Set SITE_HOST}
+    API_HOST: ${API_HOST:?Set API_HOST}
+    POSTGRES_DB: score
+    POSTGRES_USER: score
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Generate a POSTGRES_PASSWORD}
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: score
+      POSTGRES_USER: score
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Generate a POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U score -d score"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  migrate:
+    <<: *app
+    command: python manage.py migrate --noinput
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    <<: *app
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import os, urllib.request
+          request = urllib.request.Request('http://127.0.0.1:8000/health', headers={
+              'Host': os.environ['API_HOST'], 'X-Forwarded-Proto': 'https'})
+          urllib.request.urlopen(request, timeout=3).close()
+      interval: 15s
+      timeout: 5s
+      start_period: 15s
+
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      SITE_HOST: ${SITE_HOST}
+      API_HOST: ${API_HOST}
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  postgres_data:
+  caddy_data:
+  caddy_config:

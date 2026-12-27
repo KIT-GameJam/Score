@@ -1,0 +1,75 @@
+# Score architecture
+
+This is a proposed design for the [product concept](CONCEPT.md). It describes
+the intended system. The [specifications](docs/specs/README.md) define the
+behaviors to test as implementation proceeds.
+
+## Deployment and request routing
+
+Use one Linux server running Docker Compose. Caddy terminates HTTPS, serves
+the Angular build and routes requests to one Django application running under
+Uvicorn. PostgreSQL holds the persistent data. Domain names are still open.
+
+| Host and path | Consumer | Access |
+| --- | --- | --- |
+| Website host, public and dashboard pages | Visitors and developers | Angular, TypeScript, Material and SCSS |
+| Website host, `/api/` | Angular | Public reads or Django sessions with CSRF protection for changes |
+| Website host, `/admin/` | Global administrators | Django admin with staff permissions |
+| Game API host, `/v1/` | Native and browser games | Game key scoped to one registration and environment |
+
+Use Django Ninja for the two API surfaces. Each host exposes only its own
+routes. Keep account management, OAuth callbacks and moderation on the
+website host. The game API accepts cross-origin requests without cookies.
+See [browser integration](docs/specs/05-integrations.md).
+
+## Shared application logic
+
+Both APIs and the admin panel use the same Python services for registration,
+progress, high scores, achievements and moderation. Keep API parsing and
+presentation separate from these rules. A dashboard action can invoke the
+same service directly without an HTTP call to the game API.
+
+| Record | Scope and invariant |
+| --- | --- |
+| Developer | Identified by an itch.io account |
+| Jam | Independent set of games, names and standings |
+| Game registration | Unique owner and jam pair |
+| Game key | Resolves to one registration and development or production |
+| Player | Unique uppercase name within a jam and environment |
+| Participation | One record per player and game in the same jam and environment |
+| Achievement | Definition belonging to one game |
+| Unlock | Unique pair of participation and achievement from that game |
+| Moderation action | Actor, scope and enough information to undo the change |
+
+The shared player service validates [name input](docs/specs/02-players.md)
+and converts ASCII letters to uppercase before every lookup or write.
+PostgreSQL enforces the stored format and uniqueness within the jam and
+environment.
+
+Keep the confirmation state, best progress and optional personal best on
+the participation record. Enforce uniqueness and the 0–100 progress range
+in PostgreSQL. Apply updates atomically so concurrent requests cannot lower
+progress, replace a better result or award an achievement twice.
+
+Development and production may share game configuration. Their player
+records, results, unlocks and aggregates must stay isolated. Derive the
+environment from the key on every game request.
+
+## Read and update strategy
+
+Calculate standings and achievement rarity from current eligible records.
+At the expected scale of up to 40 games, start with indexed PostgreSQL
+queries and poll visible leaderboards about every three seconds. Measure
+before adding caching or push notifications. The public website uses only
+production data.
+
+## Development and verification
+
+Keep backend, frontend, integration templates and deployment configuration
+in one repository. Proposed tools are uv and pytest for Python, pnpm and
+Vitest for Angular, and Playwright for browser flows. Run integrity and
+concurrency tests against PostgreSQL.
+
+Before committing to the integration design, exercise a browser build from
+a different origin over HTTPS. Include a real itch.io embed in release
+testing. Verify both successful writes and readable error responses.

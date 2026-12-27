@@ -1,0 +1,30 @@
+# S01 · Jams, registration and keys
+
+[Specifications](README.md)
+
+A developer signs in with itch.io, selects a jam and registers one game.
+The registration is immediately available without administrator approval.
+The developer is its sole owner for the initial release. Participation in
+an external itch.io jam is not checked initially.
+
+The dashboard lets owners configure their game, achievements, high-score
+unit and sorting direction. It offers [integration downloads](05-integrations.md)
+and two game keys using the same API.
+
+| Key | Data visibility | Who can reset results |
+| --- | --- | --- |
+| Development | Isolated test data, excluded from public pages | Owner or global administrator |
+| Production | Public standings and statistics | Global administrator only |
+
+The key selects the game and environment. A game key never grants dashboard
+permissions. Owners should be able to revoke and replace a key without
+deleting results.
+
+## Acceptance checks
+
+- [ ] A signed-in developer can register immediately. A second registration by the same developer in the same jam fails.
+- [ ] The same developer can reuse a game title in another jam with independent keys and results.
+- [ ] Another developer cannot change the game's settings, view its keys or reset its test data.
+- [ ] Switching keys changes the data environment without changing the API URL.
+- [ ] Resetting development data leaves production progress, personal bests, unlocks and rarity untouched.
+- [ ] Registration and scoring continue independently of physical sites and submission deadlines.

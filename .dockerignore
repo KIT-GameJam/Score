@@ -1,0 +1,9 @@
+**
+!manage.py
+!requirements.txt
+!score/
+!score/**
+!gateway/
+!gateway/**
+**/__pycache__/
+**/*.pyc
