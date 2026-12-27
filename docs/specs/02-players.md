@@ -31,8 +31,11 @@ the name shares the existing record. Let the player enter another name,
 continue with the shared record or cancel. Repeat the lookup for a new name.
 Changing only the capitalization still matches the same record.
 
-Record participation only after the game confirms the choice. A confirmed
-name counts toward that game's achievement statistics even before scoring.
+Games may confirm explicitly to record play before the player earns anything.
+Otherwise the first accepted progress value, high score or unlock records
+participation in the same transaction. Both paths count the name once in
+that game's achievement statistics. Failed writes leave no new player or
+participation record.
 
 ## Acceptance checks
 
@@ -41,5 +44,7 @@ name counts toward that game's achievement statistics even before scoring.
 - [ ] A first-time player entering an existing name gets a suggestion to choose another name before confirmation. Changing case alone triggers the same warning.
 - [ ] Looking up an unused name twice leaves it unused and does not change rarity.
 - [ ] Confirming twice creates one participation and preserves any existing results.
+- [ ] A first result without prior confirmation sets both lookup flags. Explicit confirmation afterwards preserves that result.
+- [ ] An invalid first submission leaves an unused name unknown and does not change rarity.
 - [ ] Confirmation in another game changes only the jam-wide existence flag for this game.
 - [ ] Reusing a name shares its results within the same jam and environment. Other jams and development data remain independent.

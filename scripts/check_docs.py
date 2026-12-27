@@ -1,0 +1,32 @@
+"""Check repository links and JSON examples in the Markdown specifications."""
+
+import json
+import re
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def main():
+    errors = []
+    for path in [*ROOT.glob("*.md"), *(ROOT / "docs").rglob("*.md")]:
+        source = path.read_text(encoding="utf-8")
+        for link in re.findall(r"\]\(([^)\s]+)\)", source):
+            target = urlsplit(link)
+            if target.scheme or target.netloc or not target.path:
+                continue
+            file = (path.parent / unquote(target.path)).resolve()
+            if not file.is_relative_to(ROOT) or not file.exists():
+                errors.append(f"{path.name} has a broken link to {link}")
+        for example in re.findall(r"^```json\n(.*?)^```", source, re.M | re.S):
+            try:
+                json.loads(example)
+            except json.JSONDecodeError as error:
+                errors.append(f"{path.name} contains invalid JSON ({error})")
+    if errors:
+        raise SystemExit("\n".join(errors))
+
+
+if __name__ == "__main__":
+    main()

@@ -21,7 +21,7 @@ already converted the input. Return player names in uppercase.
 | `GET /v1/player?name=ALEX` | Name | Read jam existence, previous play, current progress and personal best without writing |
 | `POST /v1/player/confirm` | Name | Confirm participation in this game, including at zero progress |
 | `POST /v1/progress` | Name, absolute progress | Keep the highest whole percentage |
-| `POST /v1/highscore` | Name, value | Keep the better value using the configured direction |
+| `POST /v1/highscore` | Name, integer in the configured unit | Keep the better value using the configured direction |
 | `POST /v1/achievement` | Name, achievement identifier | Unlock once |
 | `GET /v1/achievements` | None | List the game's achievement definitions |
 | `GET /v1/leaderboard` | None | Read the game's ordered personal bests |
@@ -43,7 +43,7 @@ elsewhere in the jam and has yet to play the current game.
 
 ### Example progress request and response
 
-After confirming the name, send the new absolute value.
+Send the new absolute value. A separate confirmation request is optional.
 
 ```json
 { "name": "ALEX", "progress": 75 }
@@ -55,10 +55,86 @@ If the previous value was 80, the request succeeds and returns the retained valu
 { "updated": false, "progress": 80 }
 ```
 
-**Open decision.** Require explicit confirmation before the first result,
-or allow a result to confirm participation implicitly. The proposed default
-is explicit confirmation so that a game can resolve a name collision before
-writing anything. Generated clients should always confirm first.
+### First results and retries
+
+Any first accepted result also confirms participation. This includes zero
+progress, an integer high score and an unlock by developer-defined ID.
+Reject unknown IDs and invalid values before recording any participation.
+The examples below show first calls for a name. Successful writes return
+HTTP 200. A repeated request that changes nothing returns `updated: false`.
+A confirmation returns the same fields as a player lookup after recording play.
+
+**High score.** Send an integer in the [configured unit and range](03-scoring.md).
+
+```json
+{ "name": "ALEX", "value": 83456 }
+```
+
+The response contains the personal best retained by the server.
+
+```json
+{ "updated": true, "highscore": 83456 }
+```
+
+**Achievement.** Send the identifier defined by the game owner.
+
+```json
+{ "name": "ALEX", "achievement": "first_win" }
+```
+
+The first unlock returns the following response. A retry leaves `unlocked`
+true even when `updated` is false.
+
+```json
+{ "updated": true, "achievement": "first_win", "unlocked": true }
+```
+
+### Proposed leaderboard response
+
+`GET /v1/leaderboard?limit=25&offset=0` returns the game's personal bests.
+Default to 25 entries, allow 1–100 per request and require a nonnegative
+offset. Rank across the whole board before slicing it into pages. Ties
+retain their rank across page boundaries.
+
+```json
+{
+  "unit": "time_ms",
+  "direction": "lower",
+  "total": 2,
+  "entries": [
+    { "rank": 1, "name": "ALEX", "value": 83456 },
+    { "rank": 2, "name": "SAM", "value": 91200 }
+  ]
+}
+```
+
+### Proposed limits and errors
+
+Start with 600 requests per minute per game key, shared across clients
+using that key. Exclude CORS preflight. Measure real jam traffic before
+finalizing this limit. Limit JSON request bodies to 4 KiB.
+
+Use the following envelope for game API errors. Clients branch on the
+stable code. Treat the message as diagnostic text.
+
+```json
+{ "error": { "code": "invalid_input", "message": "Progress must be an integer from 0 to 100." } }
+```
+
+| HTTP | Code | Client action |
+| --- | --- | --- |
+| 400 | `invalid_input` | Correct the input or unknown achievement ID |
+| 401 | `invalid_key` | Check the game key |
+| 403 | `name_unavailable` | Offer a different name |
+| 413 | `body_too_large` | Reduce request size |
+| 429 | `rate_limited` | Wait for the number of seconds in `Retry-After` |
+| 500 | `internal_error` | Retry a limited number of times without exposing server details |
+
+### Versioning
+
+During 0.1.0, `/v1/` is a draft URL prefix. Breaking changes are allowed.
+Update examples, generated files and tests together whenever the contract
+changes. Developers may need to download a new integration file.
 
 ## Acceptance checks
 
@@ -69,3 +145,6 @@ writing anything. Generated clients should always confirm first.
 - [ ] A key cannot unlock an achievement belonging to another game, reset results or change settings.
 - [ ] Exceeding the rate limit returns HTTP 429. Validation, authentication and rate-limit errors are readable by browser games.
 - [ ] Normal play and website administration use separate routes and authentication mechanisms.
+- [ ] Each result endpoint accepts a first valid write without a confirmation call. A rejected first write leaves lookup flags unchanged.
+- [ ] Achievement lookup uses the stable identifier after a display name change. Neither interface language affects the JSON contract.
+- [ ] Paging preserves shared ranks. An excessive page size, oversized body and exhausted quota return 400, 413 and 429 respectively.
