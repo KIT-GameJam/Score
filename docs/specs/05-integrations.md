@@ -7,6 +7,9 @@ one source file. Each file should include the API base URL and version,
 request handling, configuration instructions and a short example. Changing
 from development to production should only require changing the key.
 
+The templates and generated files use [MIT-0](../../LICENSE). A developer
+can ship the file with a game without adding credits or a license notice.
+
 | Initial target | Suggested file | Browser test |
 | --- | --- | --- |
 | Godot GDScript | `Score.gd` | Godot web export |

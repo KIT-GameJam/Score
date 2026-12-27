@@ -1,7 +1,7 @@
 # Score
 
-Score is the working title for an open-source project. The final name and
-license are still to be chosen.
+Score is the working title for an open-source project. [MIT-0](LICENSE)
+covers the project and its generated integrations.
 
 Score lets game jam developers add leaderboards and achievements to their
 games. Players enter an arcade-style name, compete in individual games and

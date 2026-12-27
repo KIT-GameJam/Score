@@ -6,6 +6,9 @@ Use the specification ID in the issue or pull request when one applies.
 
 ## Required bot attribution
 
+These are contribution rules for this repository. The [MIT-0 license](LICENSE)
+allows redistribution, including generated game clients, without attribution.
+
 Bots and AI coding agents must disclose their involvement. If you publish
 their work from your own account, keep the attribution intact.
 

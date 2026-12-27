@@ -48,5 +48,12 @@ tests. It uses a standard Ubuntu runner without deployment credentials.
 
 Keep specifications and their acceptance checks current as features change.
 Track work in GitHub Issues, group it by milestone and publish versioned
-releases. The project name and license terms for the service and generated
-files are still open.
+releases. The final project name is still open.
+
+## License
+
+[MIT No Attribution (MIT-0)](LICENSE) covers all original project materials,
+including the backend, frontend, documentation, templates and generated
+game integrations. You may modify and distribute the generated files with
+your game without including a Score credit or a copy of the license.
+Third-party dependencies retain their own licenses.

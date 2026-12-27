@@ -29,7 +29,7 @@ progress from an embedded game. This tests browser compatibility early.
 
 | Topic | Current position |
 | --- | --- |
-| Project | Choose the final name and open-source licensing terms, including redistribution of generated clients. |
+| Project | Choose the final name. |
 | [Units](03-scoring.md) | Confirm the proposed integer scales and currency display. |
 | [Operations](07-moderation.md) | Decide how to reconcile activity or unit changes after a reset. |
 
