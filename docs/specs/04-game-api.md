@@ -7,10 +7,11 @@ single game and environment. Requests use no website session or cookies.
 Rate-limit game traffic and validate all inputs. The server trusts the game's
 report of play and cannot establish that the submitted result was earned.
 
-## Proposed HTTP contract
+## HTTP contract for 0.1.0
 
-The paths and JSON field names below are draft choices. Keep the semantics
-consistent across generated clients. Send the game key in `X-API-Key`.
+Send the game key in `X-API-Key`. Send POST bodies as `application/json`.
+Use only the fields listed for each endpoint. The game and environment
+come from the key. URL parameters must occur at most once.
 
 The API accepts lowercase and mixed-case player names on every endpoint.
 Apply the [name rules](02-players.md) on the server even when clients have
@@ -64,6 +65,10 @@ The examples below show first calls for a name. Successful writes return
 HTTP 200. A repeated request that changes nothing returns `updated: false`.
 A confirmation returns the same fields as a player lookup after recording play.
 
+```json
+{ "name": "ALEX" }
+```
+
 **High score.** Send an integer in the [configured unit and range](03-scoring.md).
 
 ```json
@@ -89,7 +94,19 @@ true even when `updated` is false.
 { "updated": true, "achievement": "first_win", "unlocked": true }
 ```
 
-### Proposed leaderboard response
+For `GET /v1/achievements`, the identifier in each definition is the value
+to send when awarding an achievement. A game with no definitions returns
+an empty array in the same envelope.
+
+```json
+{
+  "achievements": [
+    { "achievement": "first_win", "name": "First win", "description": "Win a round." }
+  ]
+}
+```
+
+### Leaderboard response
 
 `GET /v1/leaderboard?limit=25&offset=0` returns the game's personal bests.
 Default to 25 entries, allow 1–100 per request and require a nonnegative
@@ -108,11 +125,13 @@ retain their rank across page boundaries.
 }
 ```
 
-### Proposed limits and errors
+### Limits and errors
 
-Start with 600 requests per minute per game key, shared across clients
-using that key. Exclude CORS preflight. Measure real jam traffic before
-finalizing this limit. Limit JSON request bodies to 4 KiB.
+Each game key has a shared budget of 600 requests in a 60-second window
+starting with its first authenticated request. Preflight requests are free.
+The counter is shared across workers in PostgreSQL. JSON bodies are limited
+to 4 KiB. Browser games can read the response body and `Retry-After` across
+origins. Omit cookies and avoid storing keys in the query string.
 
 Use the following envelope for game API errors. Clients branch on the
 stable code. Treat the message as diagnostic text.
@@ -126,6 +145,8 @@ stable code. Treat the message as diagnostic text.
 | 400 | `invalid_input` | Correct the input or unknown achievement ID |
 | 401 | `invalid_key` | Check the game key |
 | 403 | `name_unavailable` | Offer a different name |
+| 404 | `not_found` | Check the URL |
+| 405 | `method_not_allowed` | Check the HTTP method |
 | 413 | `body_too_large` | Reduce request size |
 | 429 | `rate_limited` | Wait for the number of seconds in `Retry-After` |
 | 500 | `internal_error` | Retry a limited number of times without exposing server details |
