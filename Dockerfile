@@ -4,7 +4,11 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && useradd --system --no-create-home score
 COPY . .
-RUN python manage.py collectstatic --noinput
 ENV SCORE_ENV=production
+# Build the manifest using the runtime storage. No deployment secrets or DB needed.
+RUN DJANGO_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_hex(48))')" \
+    SITE_HOST=site.invalid API_HOST=api.invalid \
+    POSTGRES_DB=build POSTGRES_USER=build POSTGRES_PASSWORD=build \
+    python manage.py collectstatic --noinput
 USER score
-CMD ["gunicorn", "score.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "2", "--threads", "4", "--access-logfile", "-"]
+CMD ["gunicorn", "score.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "2", "--threads", "4", "--access-logfile", "-", "--no-control-socket"]

@@ -16,10 +16,13 @@ skeleton. The product features and Angular interface are planned work.
 
 ## Development
 
-Use Python 3.14 in a virtual environment. From the repository root run
+Use Python 3.14 in a virtual environment. Opt in to local settings with
+`$env:SCORE_ENV = "development"` in PowerShell or
+`export SCORE_ENV=development` in a POSIX shell. Without that setting,
+Django requires production configuration. From the repository root run
 
 ```sh
-python -m pip install -r requirements.txt ruff==0.14.10
+python -m pip install -r requirements.txt -r requirements-dev.txt
 python manage.py migrate
 python manage.py test
 python manage.py runserver
@@ -44,7 +47,12 @@ python scripts/check_docs.py
 [CI](.github/workflows/ci.yml) runs these checks on pull requests and pushes
 to main. It validates Compose and Caddy, builds the Docker images, starts
 the app with a disposable PostgreSQL database and runs Django checks and
-tests. It uses a standard Ubuntu runner without deployment credentials.
+tests, including the admin login page and its collected stylesheet. It uses
+a standard Ubuntu runner without deployment credentials.
+
+The deployment check fails on warnings. HSTS applies to the configured
+hosts only. Revisit subdomain coverage and preload when the deployment
+domains are known. Django sends production errors and tracebacks to stderr.
 
 Keep specifications and their acceptance checks current as features change.
 Track work in GitHub Issues, group it by milestone and publish versioned

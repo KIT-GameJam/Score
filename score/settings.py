@@ -1,4 +1,4 @@
-"""Local development by default. Compose explicitly selects production."""
+"""Development settings require explicit opt-in. Compose selects production."""
 
 import os
 from pathlib import Path
@@ -6,7 +6,7 @@ from pathlib import Path
 from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-DEBUG = os.getenv("SCORE_ENV", "development") == "development"
+DEBUG = os.getenv("SCORE_ENV") == "development"
 
 if DEBUG:
     SECRET_KEY = "django-insecure-local-only"
@@ -20,7 +20,7 @@ if DEBUG:
         }
     }
 else:
-    SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
+    SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
     if len(SECRET_KEY) < 50 or SECRET_KEY.startswith("django-insecure-"):
         raise ImproperlyConfigured(
             "Set a random DJANGO_SECRET_KEY of at least 50 characters."
@@ -45,8 +45,19 @@ else:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_SSL_REDIRECT = True
     SECURE_HSTS_SECONDS = 3600
+    # Limit HSTS to the two configured hosts until domain ownership and
+    # HTTPS support for all subdomains have been confirmed.
+    SILENCED_SYSTEM_CHECKS = ["security.W005", "security.W021"]
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+    LOGGING = {
+        "version": 1,
+        "disable_existing_loggers": False,
+        "handlers": {"console": {"class": "logging.StreamHandler"}},
+        "loggers": {
+            "django": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        },
+    }
     STORAGES = {
         "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
         "staticfiles": {
@@ -60,6 +71,7 @@ INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "django.contrib.sessions",
     "django.contrib.messages",
+    "whitenoise.runserver_nostatic",
     "django.contrib.staticfiles",
     "gateway",
 ]
@@ -107,4 +119,5 @@ LANGUAGE_CODE = "en-us"
 TIME_ZONE = "UTC"
 USE_TZ = True
 STATIC_URL = "/static/"
-STATIC_ROOT = BASE_DIR / "staticfiles"
+STATIC_ROOT = BASE_DIR / "staticfiles" if not DEBUG else None
+WHITENOISE_USE_FINDERS = DEBUG
