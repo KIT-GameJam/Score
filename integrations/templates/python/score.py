@@ -114,10 +114,10 @@ def _send(key, path, data):
         except ValueError:
             result = None
         if response.status == 200 and isinstance(result, dict):
-            if not path.startswith("/player") or (
-                isinstance(result.get("name"), str)
-                and isinstance(result.get("played_this_game"), bool)
-            ):
+            valid_player = isinstance(result.get("name"), str) and isinstance(
+                result.get("played_this_game"), bool
+            )
+            if not path.startswith("/player") or valid_player:
                 return result
         error = result.get("error", {}) if isinstance(result, dict) else {}
         if not isinstance(error, dict):

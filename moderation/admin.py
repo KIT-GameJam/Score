@@ -6,7 +6,7 @@ from .models import Action
 
 @admin.register(Action)
 class ActionAdmin(ManagedAdmin):
-    actions = [undo_action]
+    actions = (undo_action,)
     list_display = (
         "__str__",
         "actor",

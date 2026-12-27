@@ -20,7 +20,6 @@ from moderation.services import reset_game
 from . import public
 from .errors import install_handlers
 
-
 api = NinjaAPI(
     title="Score website",
     version="0.1.0",

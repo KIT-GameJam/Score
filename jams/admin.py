@@ -37,14 +37,14 @@ class RegisterAdmin(ManagedAdmin):
 
 @admin.register(Jam)
 class JamAdmin(RegisterAdmin):
-    actions = [remove_entry, download_results]
+    actions = (remove_entry, download_results)
     list_display = ("id", "name", "removed_at")
     search_fields = ("name",)
 
 
 @admin.register(Game)
 class GameAdmin(RegisterAdmin):
-    actions = [remove_entry, reset_results, download_results]
+    actions = (remove_entry, reset_results, download_results)
     list_display = ("id", "title", "jam", "owner", "unit", "direction", "removed_at")
     list_filter = ("jam",)
     search_fields = ("title",)
@@ -71,7 +71,7 @@ class GameKeyAdmin(ManagedAdmin):
 
 @admin.register(Player)
 class PlayerAdmin(ManagedAdmin):
-    actions = [remove_entry]
+    actions = (remove_entry,)
     list_display = ("name", "jam", "environment", "removed_at")
     list_filter = ("jam", "environment")
     search_fields = ("name",)
@@ -79,7 +79,7 @@ class PlayerAdmin(ManagedAdmin):
 
 @admin.register(Participation)
 class ParticipationAdmin(ManagedAdmin):
-    actions = [remove_entry]
+    actions = (remove_entry,)
     list_display = ("player", "game", "progress", "highscore", "removed_at")
     list_filter = ("game", "player__environment")
     search_fields = ("player__name",)
@@ -87,13 +87,13 @@ class ParticipationAdmin(ManagedAdmin):
 
 @admin.register(Achievement)
 class AchievementAdmin(ManagedAdmin):
-    actions = [remove_entry]
+    actions = (remove_entry,)
     list_display = ("identifier", "game", "name", "removed_at")
     list_filter = ("game",)
 
 
 @admin.register(Unlock)
 class UnlockAdmin(ManagedAdmin):
-    actions = [remove_entry]
+    actions = (remove_entry,)
     list_display = ("id", "participation__player", "achievement", "removed_at")
     list_filter = ("achievement__game", "participation__player__environment")

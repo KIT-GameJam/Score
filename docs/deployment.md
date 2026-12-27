@@ -85,7 +85,7 @@ admin and key-authenticated games continue to work.
   [browser fixture](../integrations/README.md#https-and-itchio-release-check).
   Check that development results never appear on public pages. Revoke
   temporary keys after testing.
-- Follow the [Django deployment checklist](https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/).
+- Follow the [Django deployment checklist](https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/).
   Gunicorn logs paths without query strings. Keep logs private. Reconsider
   HSTS subdomains and preloading only when the final domains are known.
 

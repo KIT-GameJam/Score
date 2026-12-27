@@ -117,7 +117,7 @@ def callback(request):
 
     try:
         user_id, username = _profile(request.GET["code"], attempt)
-    except (OSError, HTTPException, ValueError, TypeError, KeyError):
+    except OSError, HTTPException, ValueError, TypeError, KeyError:
         return redirect(FAILED)
 
     # Never match a local administrator (or a previous username) by name.

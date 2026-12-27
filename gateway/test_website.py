@@ -4,11 +4,10 @@ from django.conf import settings
 from django.test import Client
 from django.utils import timezone
 
+from integrations import TARGETS
 from jams import services
 from jams.models import GameKey, Jam, Participation, Player, Unlock
 from jams.tests.base import DEV, PROD, JamCase
-
-from integrations import TARGETS
 
 
 class WebsiteCase(JamCase):
