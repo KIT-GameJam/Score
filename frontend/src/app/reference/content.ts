@@ -1,45 +1,100 @@
+import type { Client } from '../client-setup';
+
 const en = {
   title: 'Game API',
   base: 'Base URL',
   unavailable: 'Couldn’t load the base URL.',
-  key: 'Required on every request. The key selects the game and environment. Omit cookies.',
-  json: 'Required for POST requests. Use only the fields shown.',
-  name: '3–32 ASCII letters or digits. Names are uppercased and shared within a jam and environment.',
+  start: 'Send a test result',
+  language: 'Code examples',
+  key: (file?: string) =>
+    file
+      ? `Get \`${file}\` and your game’s development key from the dashboard.`
+      : 'Use the development key from your game’s dashboard.',
+  shell:
+    'In Bash, run `read -rs SCORE_API_KEY`, paste the key and press Enter. Then run the example.',
+  run: {
+    'godot-gdscript': 'Attach `ScoreTest.gd` to a node and run the scene.',
+    'godot-csharp': 'Save this as `ScoreTest.cs`, attach it to a node and run the scene.',
+    'unity-csharp': 'Save this as `Assets/ScoreTest.cs`, attach it to a GameObject and press Play.',
+    python: 'Save this as `test_score.py` next to `score.py` and run `python test_score.py`.',
+  },
+  result:
+    'For a new name, the console prints `75`. Change `75` to `60` and run it again. The result stays at `75`.',
+  shellResult: 'For a new player, look for `"progress": 75` in the JSON response.',
+  copy: 'Copy code',
+  copied: 'Copied',
+  manual: 'Select the code to copy it manually.',
   endpoints: 'Endpoints',
-  writes:
-    'The first accepted result confirms play. Repeating a result leaves it unchanged and returns updated = false.',
+  auth: 'Every request needs an `X-API-Key` header. The key identifies your game and selects development or production. Omit cookies.',
+  json: 'Send POST requests with `Content-Type: application/json` and only the fields shown.',
+  name: 'Use 3–32 letters (A–Z, a–z) or digits for `name`. Within one jam, `Alex` and `ALEX` share results. Test scores stay separate.',
   request: 'Request',
   response: 'Response',
   units: 'High score units',
   direction:
-    'You can change the default in the dashboard. Use the direction returned by the leaderboard (higher or lower).',
+    'The first high score locks the unit and ranking, even with a development key. The leaderboard returns the current `direction`.',
+  percentage:
+    'For 75%, send `75` to `/progress` or `7500` to `/highscore` with the percentage unit.',
+  unit: 'Unit',
+  send: 'Send',
+  display: 'Displayed',
+  ranking: 'Default ranking',
+  range:
+    'High scores must be whole numbers between −9,007,199,254,740,991 and 9,007,199,254,740,991.',
   errors: 'Limits and errors',
   quota:
-    'Each key allows 600 requests per 60 seconds from the first authenticated call. Preflights are free. JSON bodies can be up to 4 KiB.',
-  handling:
-    'Handle errors by code. The message is for diagnostics. Browser games can read the error and Retry-After across origins.',
+    'All players using the same key share 600 requests per 60 seconds. The first request starts the timer. Browser preflight requests are free. JSON bodies can be up to 4 KiB.',
+  handling: (field: string) => `Check \`${field}\` in your game. The message can change.`,
 };
 
 const de: typeof en = {
   title: 'Spiel-API',
   base: 'Basis-URL',
   unavailable: 'Die Basis-URL konnte nicht geladen werden.',
-  key: 'Bei jeder Anfrage erforderlich. Der Schlüssel bestimmt Spiel und Umgebung. Keine Cookies mitsenden.',
-  json: 'Für POST-Anfragen erforderlich. Verwende nur die gezeigten Felder.',
-  name: '3–32 ASCII-Buchstaben oder Ziffern. Namen werden großgeschrieben und pro Jam und Umgebung geteilt.',
+  start: 'Ein Testergebnis senden',
+  language: 'Codebeispiele',
+  key: (file?: string) =>
+    file
+      ? `Du brauchst \`${file}\` und den Entwicklungsschlüssel aus dem Dashboard deines Spiels.`
+      : 'Verwende den Entwicklungsschlüssel aus dem Dashboard deines Spiels.',
+  shell:
+    'Gib in Bash `read -rs SCORE_API_KEY` ein, füge den Schlüssel ein und drücke die Eingabetaste. Führe dann das Beispiel aus.',
+  run: {
+    'godot-gdscript': 'Hänge `ScoreTest.gd` an einen Node und starte die Szene.',
+    'godot-csharp':
+      'Speichere das Beispiel als `ScoreTest.cs`, hänge es an einen Node und starte die Szene.',
+    'unity-csharp':
+      'Speichere das Beispiel als `Assets/ScoreTest.cs`, füge es einem GameObject hinzu und drücke Play.',
+    python:
+      'Speichere das Beispiel als `test_score.py` neben `score.py` und starte es mit `python test_score.py`.',
+  },
+  result: 'Bei einem neuen Namen siehst du `75`. Sende danach `60`. Das Ergebnis bleibt `75`.',
+  shellResult: 'Bei einem neuen Namen steht `"progress": 75` in der JSON-Antwort.',
+  copy: 'Code kopieren',
+  copied: 'Kopiert',
+  manual: 'Markiere den Code und kopiere ihn von Hand.',
   endpoints: 'Endpunkte',
-  writes:
-    'Das erste gültige Ergebnis bestätigt die Teilnahme. Bei Wiederholung bleibt das Ergebnis erhalten und die API meldet updated = false.',
+  auth: 'Sende bei jeder Anfrage den Spielschlüssel im Header `X-API-Key`. Er bestimmt das Spiel und ob die Ergebnisse öffentlich sind. Sende keine Cookies mit.',
+  json: 'Verwende für POST-Anfragen `Content-Type: application/json` und nur die gezeigten Felder.',
+  name: 'Namen bestehen aus 3–32 Buchstaben (A–Z, a–z) oder Ziffern. `Alex` und `ALEX` teilen sich die Ergebnisse im selben Jam. Testergebnisse bleiben getrennt.',
   request: 'Anfrage',
   response: 'Antwort',
   units: 'Einheiten für Rekorde',
   direction:
-    'Du kannst die Vorgabe im Dashboard ändern. Maßgeblich ist die Richtung der Bestenliste (higher oder lower).',
+    'Der erste Rekord legt Einheit und Rangfolge fest, auch mit einem Entwicklungsschlüssel. Die Rangfolge steht im Feld `direction` der Bestenliste.',
+  percentage:
+    'Für 75 % Fortschritt sende `75` an `/progress`. Für einen Rekord in der Einheit Prozent sende `7500` an `/highscore`.',
+  unit: 'Einheit',
+  send: 'Wert',
+  display: 'Anzeige',
+  ranking: 'Vorgabe',
+  range:
+    'Rekorde müssen ganze Zahlen zwischen −9.007.199.254.740.991 und 9.007.199.254.740.991 sein.',
   errors: 'Limits und Fehler',
   quota:
-    'Pro Schlüssel sind ab der ersten authentifizierten Anfrage 600 Anfragen in 60 Sekunden erlaubt. Preflight-Anfragen zählen nicht mit. Der JSON-Inhalt darf höchstens 4 KiB groß sein.',
-  handling:
-    'Werte das Feld code aus. Die Meldung dient der Diagnose. Browserspiele können Fehler und Retry-After auch von einer anderen Domain aus lesen.',
+    'Alle Spieler mit demselben Schlüssel teilen sich 600 Anfragen pro 60 Sekunden. Die erste Anfrage startet das Zeitfenster. Preflight-Anfragen zählen nicht mit. Der JSON-Inhalt darf höchstens 4 KiB groß sein.',
+  handling: (field: string) =>
+    `Werte im Spiel \`${field}\` aus. Der Wortlaut der Meldung kann sich ändern.`,
 };
 
 export const copy = { en, de };
@@ -51,12 +106,14 @@ export const endpoints = [
     path: '/v1/player',
     input: '?name=Alex',
     en: {
-      label: 'Look up a player',
-      help: 'Check a name without recording play. Both flags are false for a new name. Here ALEX has only played another game in this jam. If played_this_game is true, suggest a different name to first-time players.',
+      label: 'Check a player name',
+      help: 'A lookup saves nothing. In this example, ALEX has played another game in the jam. For a new name, both flags are false.',
+      tip: 'If a first-time player gets `played_this_game: true`, offer a different name before saving a result.',
     },
     de: {
-      label: 'Spieler abfragen',
-      help: 'Prüfe einen Namen, ohne die Teilnahme zu speichern. Bei einem neuen Namen sind beide Werte false. Hier hat ALEX bisher nur ein anderes Spiel im Jam gespielt. Schlage bei played_this_game = true neuen Spielern einen anderen Namen vor.',
+      label: 'Spielernamen prüfen',
+      help: 'Die Abfrage speichert nichts. Hier hat ALEX bisher nur ein anderes Spiel im Jam gespielt. Bei einem neuen Namen sind beide Werte false.',
+      tip: 'Wer zum ersten Mal spielt und `played_this_game: true` erhält, sollte vor dem Speichern einen anderen Namen wählen können.',
     },
     response: {
       name: 'ALEX',
@@ -72,12 +129,14 @@ export const endpoints = [
     path: '/v1/player/confirm',
     input: { name: 'Alex' },
     en: {
-      label: 'Confirm participation',
-      help: 'Record play before the first result. Progress starts at zero and the personal best stays null until submitted. Confirming again preserves existing results.',
+      label: 'Record a player without a score',
+      help: 'Call this when a player accepts a name if you want to count them before they score. The first progress update, high score or achievement also records the player.',
+      tip: 'Calling it again returns the current results. A missing personal best is `null`, even when progress is zero.',
     },
     de: {
-      label: 'Teilnahme bestätigen',
-      help: 'Speichere die Teilnahme vor dem ersten Ergebnis. Der Fortschritt beginnt bei 0. Bis zum ersten Rekord bleibt highscore auf null. Erneutes Bestätigen erhält bisherige Ergebnisse.',
+      label: 'Teilnahme ohne Ergebnis speichern',
+      help: 'Damit kannst du Spieler schon bei der Namenswahl erfassen. Das erste Ergebnis oder der erste freigeschaltete Erfolg erfasst sie automatisch.',
+      tip: 'Eine erneute Bestätigung gibt die aktuellen Ergebnisse zurück. Ohne Rekord steht in `highscore` der Wert `null`.',
     },
     response: {
       name: 'ALEX',
@@ -93,14 +152,16 @@ export const endpoints = [
     path: '/v1/progress',
     input: { name: 'Alex', progress: 75 },
     en: {
-      label: 'Save progress',
-      help: 'Send the absolute percentage as an integer from 0 to 100. Only the highest value counts toward the jam total. Here ALEX already reached 80%.',
+      label: 'Save progress for the jam',
+      help: 'Send a whole percentage from 0 to 100. If a player goes from 60% to 75%, send `75`. Their jam total increases by 15 points.',
+      tip: 'Repeating or lowering the value returns `updated: false` and the highest percentage saved so far.',
     },
     de: {
-      label: 'Fortschritt speichern',
-      help: 'Sende den absoluten Prozentwert als ganze Zahl von 0 bis 100. Nur der höchste Wert zählt für die Jam-Rangliste. Hier hat ALEX schon 80 % erreicht.',
+      label: 'Fortschritt für den Jam speichern',
+      help: 'Sende eine ganze Prozentzahl von 0 bis 100. Steigt der Fortschritt von 60 % auf 75 %, sende `75`. Die Punktzahl im Jam steigt um 15.',
+      tip: 'Bei einem gleichen oder kleineren Wert erhältst du `updated: false` und den bisherigen Höchstwert.',
     },
-    response: { updated: false, progress: 80 },
+    response: { updated: true, progress: 75 },
   },
   {
     id: 'highscore',
@@ -108,12 +169,14 @@ export const endpoints = [
     path: '/v1/highscore',
     input: { name: 'Alex', value: 83456 },
     en: {
-      label: 'Submit a high score',
-      help: 'Send an integer from -9007199254740991 to 9007199254740991 in the game’s unit. The API returns the personal best for the configured ranking direction. Here 83456 milliseconds is 1:23.456.',
+      label: 'Submit a high score for this game',
+      help: 'Choose the unit and ranking in the dashboard before your first high score. For a race, select “Time (ms)” and “Lower is better”. Send `83456` for 1:23.456.',
+      tip: 'The response always includes the personal best. If a faster time was already saved, you get that time and `updated: false`.',
     },
     de: {
       label: 'Rekord einreichen',
-      help: 'Sende eine ganze Zahl von -9007199254740991 bis 9007199254740991 in der Einheit des Spiels. Die Antwort enthält den besseren Wert gemäß der eingestellten Richtung. Hier entsprechen 83456 Millisekunden einer Zeit von 1:23,456.',
+      help: 'Wähle vor dem ersten Rekord Einheit und Rangfolge im Dashboard. Für ein Rennen mit „Zeit (ms)“ und „Niedriger ist besser“ sendest du für 1:23,456 den Wert `83456`.',
+      tip: 'Die Antwort enthält den persönlichen Rekord. War die bisherige Zeit schneller, erhältst du diese Zeit und `updated: false`.',
     },
     response: { updated: true, highscore: 83456 },
   },
@@ -124,11 +187,13 @@ export const endpoints = [
     input: { name: 'Alex', achievement: 'first_win' },
     en: {
       label: 'Unlock an achievement',
-      help: 'Send this game’s case-sensitive achievement ID (1–64 ASCII letters, digits, underscores or hyphens). Each unlock counts once. Repeating it still returns unlocked = true.',
+      help: 'Create the achievement in the dashboard first. Send its exact ID, including capitalization. For example, the ID for “First win” could be `first_win`.',
+      tip: 'Unlocking it again returns `unlocked: true` and `updated: false`. Each player counts once.',
     },
     de: {
       label: 'Erfolg freischalten',
-      help: 'Sende die Kennung des Erfolgs aus diesem Spiel (1–64 ASCII-Buchstaben, Ziffern, Unterstriche oder Bindestriche). Achte auf Groß- und Kleinschreibung. Jede Freischaltung zählt einmal. Auch bei Wiederholung bleibt unlocked = true.',
+      help: 'Lege den Erfolg zuerst im Dashboard an. Sende seine Kennung mit der richtigen Groß- und Kleinschreibung, etwa `first_win` für „Erster Sieg“.',
+      tip: 'Bei einer erneuten Freischaltung erhältst du `unlocked: true` und `updated: false`. Jeder Spieler zählt einmal.',
     },
     response: { updated: true, achievement: 'first_win', unlocked: true },
   },
@@ -138,12 +203,14 @@ export const endpoints = [
     path: '/v1/achievements',
     input: '',
     en: {
-      label: 'List achievements',
-      help: 'No parameters. Each definition includes a stable achievement ID, a display name and a description. A game with no definitions returns an empty list.',
+      label: 'List the game’s achievements',
+      help: 'Returns the achievements you set up in the dashboard, including ones nobody has unlocked. No parameters are required.',
+      tip: 'Use `achievement` to unlock an item. IDs can contain 1–64 letters (A–Z, a–z), digits, underscores or hyphens.',
     },
     de: {
-      label: 'Erfolge auflisten',
-      help: 'Keine Parameter. Jeder Eintrag enthält die feste Kennung, den Anzeigenamen und die Beschreibung des Erfolgs. Ohne definierte Erfolge ist die Liste leer.',
+      label: 'Erfolge des Spiels auflisten',
+      help: 'Liefert alle im Dashboard angelegten Erfolge, auch wenn sie noch niemand freigeschaltet hat. Die Anfrage hat keine Parameter.',
+      tip: 'Verwende zum Freischalten die Kennung aus `achievement`. Erlaubt sind 1–64 Buchstaben (A–Z, a–z), Ziffern, Unterstriche oder Bindestriche.',
     },
     response: {
       achievements: [{ achievement: 'first_win', name: 'First win', description: 'Win a round.' }],
@@ -156,11 +223,13 @@ export const endpoints = [
     input: '?limit=25&offset=0',
     en: {
       label: 'Get the game leaderboard',
-      help: 'Both integers are optional. Set limit to 1–100 (default 25) and offset to 0–9223372036854775807 (default 0). The board ranks all personal bests before paging. Ties share a rank and sort by name.',
+      help: 'Returns one personal best per player. With `direction: lower`, the smallest value ranks first. Ties share a rank and appear in name order.',
+      tip: 'By default you get 25 entries starting at offset 0. For the next page use `offset=25`. Choose a `limit` from 1 to 100. The ranks and `total` cover the whole leaderboard.',
     },
     de: {
       label: 'Bestenliste des Spiels abrufen',
-      help: 'Beide Ganzzahlen sind optional. Für limit gilt 1–100 (Standard 25), für offset 0–9223372036854775807 (Standard 0). Die Ränge gelten für alle persönlichen Rekorde über Seitengrenzen hinweg. Gleichstände teilen sich einen Rang und sind nach Namen sortiert.',
+      help: 'Jeder Spieler erscheint einmal mit seinem Rekord. Bei `direction: lower` steht der kleinste Wert oben. Gleichstände teilen sich einen Rang und sind nach Namen sortiert.',
+      tip: 'Standardmäßig erhältst du 25 Einträge ab Position 0. Mit `offset=25` folgt die nächste Seite. Für `limit` sind 1 bis 100 erlaubt. Die Ränge und `total` beziehen sich auf die gesamte Liste.',
     },
     response: {
       unit: 'time_ms',
@@ -174,25 +243,68 @@ export const endpoints = [
   },
 ] as const;
 
-export const errors = [
-  {
-    code: '400 invalid_input',
-    en: 'Check inputs and achievement IDs.',
-    de: 'Prüfe Eingaben und Erfolgskennungen.',
-  },
-  { code: '401 invalid_key', en: 'Check the game key.', de: 'Prüfe den Spielschlüssel.' },
-  { code: '403 name_unavailable', en: 'Offer another name.', de: 'Biete einen anderen Namen an.' },
-  { code: '404 not_found', en: 'Check the URL.', de: 'Prüfe die URL.' },
-  { code: '405 method_not_allowed', en: 'Check the HTTP method.', de: 'Prüfe die HTTP-Methode.' },
-  { code: '413 body_too_large', en: 'Reduce the request size.', de: 'Verkleinere die Anfrage.' },
-  {
-    code: '429 rate_limited',
-    en: 'Wait for the number of seconds in Retry-After.',
-    de: 'Warte so viele Sekunden, wie Retry-After angibt.',
-  },
-  {
-    code: '500 internal_error',
-    en: 'Retry a limited number of times.',
-    de: 'Wiederhole die Anfrage nur wenige Male.',
-  },
-];
+export const errorFields = {
+  'godot-gdscript': { code: 'result.error.code', delay: 'result.error.retry_after' },
+  'godot-csharp': { code: 'error.Code', delay: 'error.RetryAfter' },
+  'unity-csharp': { code: 'result.error.code', delay: 'result.retryAfter' },
+  python: { code: 'error.code', delay: 'error.retry_after' },
+} satisfies Record<Client, { code: string; delay: string }>;
+
+export function errorsFor(client?: Client) {
+  const delay = client && errorFields[client].delay;
+  const file = client && client !== 'python';
+  return [
+    {
+      code: '400 invalid_input',
+      en: 'Check the field names, value types and achievement ID. Remove extra fields and duplicate parameters.',
+      de: 'Prüfe Feldnamen, Datentypen und Erfolgskennung. Entferne zusätzliche Felder und doppelte Parameter.',
+    },
+    {
+      code: '401 invalid_key',
+      en: file
+        ? 'Check the game key. If it works in the editor, check the exported key file.'
+        : 'Check the game key in `SCORE_API_KEY`.',
+      de: file
+        ? 'Prüfe den Spielschlüssel. Funktioniert er im Editor, prüfe die Schlüsseldatei im Export.'
+        : 'Prüfe den Spielschlüssel in `SCORE_API_KEY`.',
+    },
+    {
+      code: '403 name_unavailable',
+      en: 'Ask the player to choose another name.',
+      de: 'Bitte den Spieler, einen anderen Namen zu wählen.',
+    },
+    {
+      code: '404 not_found',
+      en: 'Check the API host and the path, including `/v1`.',
+      de: 'Prüfe die API-Domain und den Pfad einschließlich `/v1`.',
+    },
+    {
+      code: '405 method_not_allowed',
+      en: 'Check whether the endpoint expects GET or POST.',
+      de: 'Prüfe, ob der Endpunkt GET oder POST erwartet.',
+    },
+    {
+      code: '413 body_too_large',
+      en: 'Reduce the JSON body to 4 KiB or less.',
+      de: 'Kürze die JSON-Daten auf höchstens 4 KiB.',
+    },
+    {
+      code: '429 rate_limited',
+      en: delay
+        ? `Wait the number of seconds in \`${delay}\` before sending another request.`
+        : 'Use `curl -i` to see the `Retry-After` header. Wait that many seconds.',
+      de: delay
+        ? `Die Wartezeit in Sekunden steht in \`${delay}\`.`
+        : 'Mit `curl -i` siehst du den Header `Retry-After`. Warte die angegebene Anzahl Sekunden.',
+    },
+    {
+      code: '500 internal_error',
+      en: client
+        ? 'The client already retried once. Let the player continue offline.'
+        : 'Retry once. If that fails, let the player continue offline.',
+      de: client
+        ? 'Der Client hat es bereits ein zweites Mal versucht. Lass den Spieler offline weiterspielen.'
+        : 'Versuche es einmal erneut. Schlägt auch das fehl, lass den Spieler offline weiterspielen.',
+    },
+  ];
+}

@@ -22,16 +22,25 @@ class DownloadTests(SimpleTestCase):
             with self.subTest(target=target):
                 name, source = render_client(target, base)
                 self.assertEqual(name, filename)
-                self.assertNotIn("@GUIDE@", source)
                 self.assertNotIn("@API_BASE@", source)
+                header = source.split("\n\n", 1)[0]
+                self.assertIn("SCORE_API_KEY", header)
+                if target.startswith("godot-"):
+                    self.assertIn("res://score.key", header)
+                if target == "unity-csharp":
+                    self.assertIn("Assets/Resources/score-key.txt", header)
+                if target in {"godot-gdscript", "unity-csharp"}:
+                    self.assertIn("Browser builds", header)
+                    self.assertIn("HTTPS", header)
+                else:
+                    self.assertIn("cannot run in a browser", header)
+                self.assertIn("cancel", source.lower())
                 for part in (
                     base,
                     "MIT-0",
-                    "SCORE_API_KEY",
                     "X-API-Key",
                     "played_this_game",
                     "different name",
-                    "Cancel",
                     "first_win",
                     "milliseconds",
                     "Retry-After",
@@ -114,10 +123,16 @@ class PythonClientTests(GameServer):
 
         asyncio.run(self.score.confirm("Alex"))
         self.assertIn("different name", play("Alex\nn\nn\n\n"))
-        self.assertEqual(asyncio.run(self.score.player("Alex"))["progress"], 0)
+        self.assertIn("different name", play("Alex\nn\n\n"))
+        cancelled = asyncio.run(self.score.player("Alex"))
+        self.assertEqual(cancelled["progress"], 0)
+        self.assertIsNone(cancelled["highscore"])
+        self.assertIn("ASCII letters or digits", play("a!\n\n"))
         output = play("alex\nn\nn\nALEX\nn\nn\nSam\n")
         self.assertEqual(output.count("different name"), 2)
-        self.assertEqual(asyncio.run(self.score.player("Sam"))["highscore"], 83456)
+        accepted = asyncio.run(self.score.player("Sam"))
+        self.assertEqual(accepted["progress"], 75)
+        self.assertIsNone(accepted["highscore"])
 
     async def test_real_client_against_every_endpoint(self):
         score = self.score

@@ -1,8 +1,8 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { provideRouter, Router } from '@angular/router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LanguageService } from '../language';
 import { units } from '../models';
 import { ApiReference } from './api-reference';
@@ -16,7 +16,11 @@ describe('Game API reference', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([{ path: 'docs/api', component: ApiReference }]),
+      ],
     });
     http = TestBed.inject(HttpTestingController);
     language = TestBed.inject(LanguageService);
@@ -26,13 +30,16 @@ describe('Game API reference', () => {
     fixture.detectChanges();
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    http.verify();
+  });
 
-  async function loadSession(): Promise<void> {
+  async function loadSession(apiBase = url): Promise<void> {
     http.expectOne({ method: 'GET', url: '/api/session' }).flush({
       user: { name: 'PrivateAccount', staff: true },
       login_available: true,
-      api_base_url: url,
+      api_base_url: apiBase,
     });
     await fixture.whenStable();
   }
@@ -72,13 +79,115 @@ describe('Game API reference', () => {
     expect(page.querySelector('#leaderboard .request-url')?.textContent).toContain(
       '?limit=25&offset=0',
     );
-    expect([...page.querySelectorAll('#units code')].map((el) => el.textContent)).toEqual(
+    expect([...page.querySelectorAll('#units th code')].map((el) => el.textContent)).toEqual(
       Object.keys(units),
     );
+    expect(page.querySelector('#units')?.textContent).toContain('01:23.456');
+    expect(page.querySelector('#units')?.textContent).toContain('75.00%');
     const errors = page.querySelector('#errors')!.textContent;
     for (const term of ['600', '4 KiB', '401 invalid_key', '429 rate_limited', 'Retry-After']) {
       expect(errors).toContain(term);
     }
+  });
+
+  it('builds a complete cURL command for each endpoint from the configured host', async () => {
+    await loadSession();
+    const example = page.querySelector('.source pre')!.textContent!;
+    expect(example).toContain('curl -sS ' + '\\' + '\n  -H');
+    expect(example).toContain(`-d '{"name":"Alex","progress":75}'`);
+    expect(example).toContain(`'${url}/progress'`);
+    for (const op of page.querySelectorAll('.endpoints details')) {
+      const request = op.querySelector('.request-url')!.textContent!.trim();
+      const command = op.querySelector('.call')!.textContent!;
+      expect(command).toContain(request.split(' ')[1]);
+      expect(command).toContain('X-API-Key: $SCORE_API_KEY');
+      expect(command.includes('Content-Type: application/json')).toBe(request.startsWith('POST'));
+    }
+    expect(page.querySelector('.rules')!.textContent).toContain('ALEX share results.');
+  });
+
+  it('uses the requested client and switches examples without losing the open endpoint', async () => {
+    await loadSession();
+    const router = TestBed.inject(Router);
+    const detail = page.querySelector<HTMLDetailsElement>('#achievement')!;
+    detail.open = true;
+    for (const [client, sample, prefix, delay] of [
+      [
+        'godot-gdscript',
+        'await Score.progress("Alex", 75)',
+        'await Score.',
+        'result.error.retry_after',
+      ],
+      ['godot-csharp', 'await Score.Progress("Alex", 75)', 'await Score.', 'error.RetryAfter'],
+      [
+        'unity-csharp',
+        'StartCoroutine(Score.Progress("Alex", 75',
+        'StartCoroutine(Score.',
+        'result.retryAfter',
+      ],
+      ['python', 'await score.progress("Alex", 75)', 'await score.', 'error.retry_after'],
+      ['unknown', 'curl -sS', '', 'Retry-After'],
+    ] as const) {
+      await router.navigateByUrl('/docs/api?client=' + client);
+      await fixture.whenStable();
+      expect(page.querySelector('.source pre')!.textContent).toContain(sample);
+      if (prefix) {
+        const csharp = client.endsWith('csharp');
+        const calls = [...page.querySelectorAll('.call')].map((el) => el.textContent);
+        const methods = [
+          'player',
+          'confirm',
+          'progress',
+          'highscore',
+          'unlock',
+          'achievements',
+          'leaderboard',
+        ];
+        expect(calls).toHaveLength(methods.length);
+        methods.forEach((name, i) => {
+          const method = csharp ? name[0]!.toUpperCase() + name.slice(1) : name;
+          expect(calls[i]).toContain(prefix + method + '(');
+        });
+        expect(calls[3]).toContain('"Alex", 83456');
+        expect(calls[4]).toContain('"Alex", "first_win"');
+        expect(calls[5]).toContain(client === 'unity-csharp' ? 'Achievements(result =>' : '()');
+        expect(page.querySelector('#errors')!.textContent).toContain('already retried');
+      }
+      expect(page.querySelector('#errors')!.textContent).toContain(delay);
+      expect(page.textContent).not.toContain('localhost');
+      expect(detail.querySelector('.call')!.textContent).toContain('first_win');
+      expect(detail.open).toBe(true);
+      expect(page.querySelectorAll('nav a[aria-current]')).toHaveLength(1);
+    }
+  });
+
+  it('warns about localhost downloads and describes key precedence in both languages', async () => {
+    await loadSession('http://api.localhost:8000/v1');
+    await TestBed.inject(Router).navigateByUrl('/docs/api?client=godot-gdscript');
+    await fixture.whenStable();
+    const setup = page.querySelector('app-client-setup')!;
+    expect(setup.textContent).toContain('localhost');
+    expect(setup.textContent).toContain('SCORE_API_KEY overrides');
+    expect(setup.textContent).toContain('named Score.');
+    language.set('de');
+    fixture.detectChanges();
+    expect(setup.textContent).toContain('SCORE_API_KEY Vorrang');
+    expect(setup.textContent).toContain('localhost');
+    expect(page.querySelector('#errors')!.textContent).toContain('result.error.retry_after');
+  });
+
+  it('copies just the displayed code and handles unavailable clipboard access', async () => {
+    await loadSession();
+    const writeText = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error());
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    const button = page.querySelector<HTMLButtonElement>('.source button')!;
+    button.click();
+    await fixture.whenStable();
+    expect(writeText).toHaveBeenCalledWith(page.querySelector('.source pre')!.textContent);
+    expect(button.textContent).toContain('Copied');
+    button.click();
+    await fixture.whenStable();
+    expect(page.querySelector('.start [role=status]')!.textContent).toContain('manually');
   });
 
   it('translates the open operation and title while keeping the API contract unchanged', async () => {
@@ -111,6 +220,7 @@ describe('Game API reference', () => {
     fixture.detectChanges();
     await loadSession();
     expect(page.querySelector('#api-base')?.textContent).toBe(url);
-    expect(page.querySelector('button')).toBeNull();
+    expect(page.querySelector('.page-header button')).toBeNull();
+    expect(page.querySelector('.source pre')?.textContent).toContain(url);
   });
 });

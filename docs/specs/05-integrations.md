@@ -2,49 +2,42 @@
 
 [Specifications](README.md) · [Game API](04-game-api.md)
 
-The dashboard offers labeled icons for Godot, Unity and Python. Only Godot
-needs a GDScript or C# choice. Keep the file download beside that choice,
-show where the selected client reads its key and link to `/docs/api`.
-Each file should include the API base URL and version,
-request handling, configuration instructions and a short example. Changing
-from development to production should only require changing the key.
+Choose Godot, Unity or Python in the dashboard. For Godot, select GDScript
+or C#. The download beside the selection contains the versioned API address,
+request code, setup instructions and a short example in that language.
+The same file works with development and production keys.
 
 The templates and generated files use [MIT-0](../../LICENSE). A developer
 can ship the file with a game without adding credits or a license notice.
 
-| Initial target | Suggested file | Browser test |
+| Client | Download | Browser support |
 | --- | --- | --- |
-| Godot GDScript | `Score.gd` | Godot web export |
-| Godot C# | `Score.cs` | Native target initially |
-| Unity C# | `Score.cs` | Unity web export |
-| Python | `score.py` | Native target initially |
+| Godot 4 GDScript | `Score.gd` | Web export with `score.key` in the non-resource file filter |
+| Godot 4 C# | `Score.cs` | No web export |
+| Unity 6 C# | `Score.cs` | Web build with `Assets/Resources/score-key.txt` |
+| Python 3.10+ | `score.py` | Does not run in a browser |
 
-Browser-native JavaScript and TypeScript clients are possible additions.
-A small HTML test page can exercise the browser contract independently.
+The dashboard and downloaded file both explain how to supply the key
+and whether the game can run in a browser. The documentation link opens
+the selected client's examples.
 
-## Example to include as a comment
+## Name prompt example
 
-Adapt this optional interaction to the engine using the [name and
-participation rules](02-players.md). Let the game control the prompts.
-Games can also skip explicit confirmation and submit a result directly.
-Explain integer scales and use stable achievement IDs in the generated file.
+Each file ends with a commented example using the client's own methods.
+Godot and Unity leave the controls to the game. The Python example runs
+in a terminal.
 
-```text
-Repeat
-    Ask for a name and whether the player has played this game before
-    If cancelled, leave without recording participation
-    If the input is invalid, explain the name rules and restart the loop
-    Convert ASCII letters to uppercase and look up the name without recording participation
-    If the lookup failed, retry or leave the loop with online scoring off
-    If the player says no and the name has played this game
-        Explain that continuing shares the existing record
-        Recommend a different name and offer to change it, leave or continue
-        If changing the name, restart the loop
-        If leaving, exit without recording participation
-    If the game records participation immediately, confirm the accepted name
-    Otherwise the first accepted result will confirm the name
-    Exit the loop
-```
+1. Look up the [arcade name](02-players.md) without recording a visit.
+   Ask again for invalid input. If the connection fails, retry later or
+   continue offline.
+2. If a first-time player picked a name with `played_this_game` set to
+   true, explain that the results will be shared. Offer a different
+   name, check the replacement and allow cancellation before saving.
+3. Use the uppercase name from the lookup. Confirm it to record a visit
+   immediately, or let the first accepted result record the visit.
+
+The method comments explain the integer units and how to unlock an
+achievement by its stable ID.
 
 ## Web and network behavior
 
@@ -74,8 +67,9 @@ Bound retries, report failures and keep the game playable during outages.
 
 ## Browser checks
 
-The [client guide](../../integrations/README.md) includes key configuration,
-native and web tests, and a checklist for live itch.io verification.
+The [client guide](../../integrations/README.md) covers setup and scoring.
+The [client checks](../../integrations/testing.md) cover desktop and web
+builds, including a checklist for live itch.io verification.
 
 From the project root with Docker Compose 2.24.4 or newer, run
 
@@ -104,6 +98,6 @@ For engine exports that need a key at build time, use an isolated test
 game and a fresh development key for each restricted build. Keep production
 keys out of all test builds. Revoke the temporary key after each run.
 Record the browser, runtime and result separately for the HTML fixture
-and each engine export. The [release checklist](../../integrations/README.md#https-and-itchio-release-check)
+and each engine export. The [release checklist](../../integrations/testing.md#https-and-itchio-release-check)
 includes a [Unity test component](../../integrations/unity/README.md) and
 a way to exercise HTTP 429 with four requests.

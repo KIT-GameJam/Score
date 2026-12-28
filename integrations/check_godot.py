@@ -1,4 +1,4 @@
-"""Opt-in engine tests. See integrations/README.md for prerequisites."""
+"""Opt-in engine tests. See integrations/testing.md for prerequisites."""
 
 import os
 import shutil

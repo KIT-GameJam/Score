@@ -2,36 +2,66 @@
 
 [Specifications](README.md) · [Participation](02-players.md) · [Scoring](03-scoring.md)
 
-Use one versioned HTTPS API for all supported engines. The key identifies a
-single game and environment. Requests use no website session or cookies.
-Rate-limit game traffic and validate all inputs. The server trusts the game's
-report of play and cannot establish that the submitted result was earned.
+Open **API documentation** in your game's dashboard for the API address
+and examples in cURL, Godot GDScript, Godot C#, Unity C# and Python.
+The same page is public at `/docs/api` in English and German. It never
+asks for a key. See the [integration guide](../../integrations/README.md)
+to add a client to your game.
 
-The website's public `/docs/api` page lists the deployment's base URL,
-all seven endpoints, request and response examples, units, limits and
-error codes in English and German. Opening it needs no game key.
+## Send a test result
+
+Copy the base URL, including `/v1`, from the top of the API page. In Bash,
+run the two `read` commands separately. Paste the URL at the first prompt
+and your game's development key at the second. The key stays hidden.
+
+```bash
+read -rp 'Base URL: ' SCORE_API
+read -rsp 'Development key: ' SCORE_API_KEY
+```
+
+```bash
+curl -sS -H "X-API-Key: $SCORE_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Alex","progress":75}' \
+  "$SCORE_API/progress"
+```
+
+For a new player the server returns HTTP 200 and saves 75 points.
+
+```json
+{ "updated": true, "progress": 75 }
+```
+
+Send `60` for the same name. The response shows the value the server kept.
+
+```json
+{ "updated": false, "progress": 75 }
+```
 
 ## HTTP contract for 0.1.0
 
-Send the game key in `X-API-Key`. Send POST bodies as `application/json`.
-Use only the fields listed for each endpoint. The game and environment
-come from the key. URL parameters must occur at most once.
+Use HTTPS for deployed games. Send the game key in `X-API-Key` and omit
+cookies. The key selects one game and environment. Only production
+results appear on public leaderboards. Anyone who has the key can submit
+results for that game. The server validates the data and trusts the game
+to report what the player earned.
 
-The API accepts lowercase and mixed-case player names on every endpoint.
-Apply the [name rules](02-players.md) on the server even when clients have
-already converted the input. Return player names in uppercase.
+Send POST bodies as `application/json`. Extra fields and unknown or repeated
+query parameters are rejected. [Names](02-players.md) use 3–32 ASCII letters
+or digits. The server converts them to uppercase, so `Alex` and `ALEX`
+share results in the same jam and environment.
 
 | Method and path | Input | Behavior |
 | --- | --- | --- |
-| `GET /v1/player?name=ALEX` | Name | Read jam existence, previous play, current progress and personal best without writing |
-| `POST /v1/player/confirm` | Name | Confirm participation in this game, including at zero progress |
-| `POST /v1/progress` | Name, absolute progress | Keep the highest whole percentage |
-| `POST /v1/highscore` | Name, integer in the configured unit | Keep the better value using the configured direction |
-| `POST /v1/achievement` | Name, achievement identifier | Unlock once |
-| `GET /v1/achievements` | None | List the game's achievement definitions |
-| `GET /v1/leaderboard` | None | Read the game's ordered personal bests |
+| `GET /v1/player` | `?name=Alex` | Look up a name without saving it |
+| `POST /v1/player/confirm` | `name` | Count a player before they score |
+| `POST /v1/progress` | `name`, `progress` | Keep the highest whole percentage from 0 to 100 |
+| `POST /v1/highscore` | `name`, `value` | Keep the personal best in the game's unit |
+| `POST /v1/achievement` | `name`, `achievement` | Unlock an achievement once |
+| `GET /v1/achievements` | None | List all achievements for this game |
+| `GET /v1/leaderboard` | Optional `?limit=25&offset=0` | List personal bests in rank order |
 
-### Example lookup response
+### Look up and confirm a name
 
 For `GET /v1/player?name=Alex`, the API returns `ALEX`. This name is known
 elsewhere in the jam and has yet to play the current game.
@@ -46,34 +76,37 @@ elsewhere in the jam and has yet to play the current game.
 }
 ```
 
-### Example progress request and response
-
-Send the new absolute value. A separate confirmation request is optional.
-
-```json
-{ "name": "ALEX", "progress": 75 }
-```
-
-If the previous value was 80, the request succeeds and returns the retained value.
+If `played_this_game` is true and the player says this is their first visit,
+offer to check another name. If the player accepts the name, you can count
+them immediately by posting this body to `/v1/player/confirm`.
 
 ```json
-{ "updated": false, "progress": 80 }
+{ "name": "Alex" }
 ```
 
-### First results and retries
-
-Any first accepted result also confirms participation. This includes zero
-progress, an integer high score and an unlock by developer-defined ID.
-Reject unknown IDs and invalid values before recording any participation.
-The examples below show first calls for a name. Successful writes return
-HTTP 200. A repeated request that changes nothing returns `updated: false`.
-A confirmation returns the same fields as a player lookup after recording play.
+The response has the same fields as a lookup. A newly confirmed player has
+zero progress and no personal best.
 
 ```json
-{ "name": "ALEX" }
+{
+  "name": "ALEX",
+  "exists_in_jam": true,
+  "played_this_game": true,
+  "progress": 0,
+  "highscore": null
+}
 ```
 
-**High score.** Send an integer in the [configured unit and range](03-scoring.md).
+You can skip confirmation. The first accepted result counts the player,
+even at zero progress. Invalid submissions leave participation unchanged.
+Successful writes return HTTP 200. If a response gets lost, you can repeat
+the request. A result already saved returns `updated: false`.
+
+### Submit a personal best
+
+Choose the [unit and ranking](03-scoring.md#personal-best) before the first
+high score in either environment. For a race timed in milliseconds, send
+1:23.456 to `POST /v1/highscore` as an integer.
 
 ```json
 { "name": "ALEX", "value": 83456 }
@@ -85,7 +118,9 @@ The response contains the personal best retained by the server.
 { "updated": true, "highscore": 83456 }
 ```
 
-**Achievement.** Send the identifier defined by the game owner.
+### Unlock and list achievements
+
+Send the exact ID from the dashboard to `POST /v1/achievement`.
 
 ```json
 { "name": "ALEX", "achievement": "first_win" }

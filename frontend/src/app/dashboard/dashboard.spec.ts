@@ -365,7 +365,7 @@ describe('owner dashboard', () => {
     await signIn();
     const integration = page.querySelector<HTMLElement>('app-integration')!;
     expect(integration.querySelector('select')).toBeNull();
-    expect(integration.querySelector('a[href="/docs/api"]')?.textContent).toContain(
+    expect(integration.querySelector('a[href^="/docs/api"]')?.textContent).toContain(
       'API documentation',
     );
     expect(page.textContent).not.toContain(session.api_base_url);
@@ -378,24 +378,30 @@ describe('owner dashboard', () => {
       const link = integration.querySelector('a[download]')!;
       expect(link.getAttribute('href')).toBe(url + '/clients/' + target);
       expect(link.getAttribute('download')).toBe(file);
+      expect(integration.querySelector('a[href^="/docs/api"]')?.getAttribute('href')).toBe(
+        '/docs/api?client=' + target,
+      );
       expect(integration.querySelector('.instructions')?.textContent).toContain(hint);
     };
     download('godot-gdscript', 'Score.gd', 'autoload');
     expect(integration.textContent).toContain('res://score.key');
     await select('godot-csharp');
     download('godot-csharp', 'Score.cs', 'Godot .NET');
-    expect(integration.textContent).toContain('Native only');
-    expect(integration.textContent).toContain('export filter');
+    expect(integration.textContent).toContain('web exports');
+    expect(integration.textContent).toContain('non-resource');
     await select('unity');
     expect(integration.querySelector('[name=godot]')).toBeNull();
     download('unity-csharp', 'Score.cs', 'Assets/Resources/score-key.txt');
     expect(integration.textContent).toContain('SCORE_API_KEY');
     await select('python');
     download('python', 'score.py', 'SCORE_API_KEY');
+    expect(integration.textContent).toContain('browser');
+    expect(integration.textContent).not.toContain('score-key.txt');
     await select('godot');
     TestBed.inject(LanguageService).set('de');
     await component.whenStable();
     download('godot-csharp', 'Score.cs', 'Godot-.NET');
+    expect(integration.textContent).toContain('Web-Export');
     expect(integration.textContent).toContain('API-Dokumentation');
   });
 

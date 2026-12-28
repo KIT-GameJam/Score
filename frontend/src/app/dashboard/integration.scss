@@ -57,9 +57,6 @@ input {
   min-height: 2rem;
   font-weight: 500;
 }
-.instructions p + p {
-  margin-top: 0.35rem;
-}
 @media (max-width: 24rem), (min-width: 48.01rem) and (max-width: 55rem) {
   label {
     gap: 0.3rem;
