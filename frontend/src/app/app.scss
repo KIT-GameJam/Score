@@ -13,7 +13,6 @@ header {
 }
 .bar,
 nav,
-.brand,
 .preferences,
 .languages {
   display: flex;
@@ -24,7 +23,6 @@ nav,
   justify-content: space-between;
 }
 .brand {
-  gap: 0.4rem;
   font: 700 1.55rem/1 var(--heading);
   letter-spacing: -0.05em;
 }

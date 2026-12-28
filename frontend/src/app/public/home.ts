@@ -8,10 +8,7 @@ import { Status } from './status';
 @Component({
   imports: [RouterLink, Status],
   template: `
-    <div class="heading row split">
-      <h1>{{ t().homeTitle }}</h1>
-      <img src="podium.svg" width="136" height="68" alt="" />
-    </div>
+    <h1 class="page-header">{{ t().homeTitle }}</h1>
     <app-status [state]="feed()" />
     @if (feed().data; as data) {
       @if (data.jams.length) {
@@ -38,16 +35,6 @@ import { Status } from './status';
       } @else {
         <p class="empty">{{ t().noJams }}</p>
       }
-    }
-  `,
-  styles: `
-    .heading {
-      flex-wrap: nowrap;
-      margin-bottom: 1.15rem;
-    }
-    img {
-      width: clamp(5rem, 14vw, 8.5rem);
-      height: auto;
     }
   `,
 })
