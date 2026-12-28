@@ -17,7 +17,7 @@ import { Status } from './status';
             {{ t().jamTotal }} <strong>{{ i18n.number(player.total) }}</strong>
           </div>
         </div>
-        <p class="muted">{{ t().shared }}</p>
+        <p class="muted small">{{ t().shared(player.name) }}</p>
       </div>
       <app-status [state]="feed()" />
       @if (player.games.length) {

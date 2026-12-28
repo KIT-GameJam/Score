@@ -204,6 +204,31 @@ class PublicTests(WebsiteCase):
         services.submit_highscore(self.game, DEV, "Private", 1)
         services.submit_progress(self.elsewhere, PROD, "Sam", 99)
 
+    def test_jam_registration_link_reflects_only_the_current_owner(self):
+        response = self.get(self.jam_url)
+        self.assertIn("no-store", response["Cache-Control"])
+        anonymous = response.json()
+        self.assertEqual(anonymous["registration"], "open")
+        self.login(self.owner)
+        self.assertEqual(
+            self.get(self.jam_url).json(), {**anonymous, "registration": "owned"}
+        )
+        self.game.removed_at = timezone.now()
+        self.game.save(update_fields=["removed_at"])
+        for path in (self.jam_url, "/api/jams"):
+            result = self.get(path).json()
+            jam = (
+                next(j for j in result["jams"] if j["id"] == self.jam.pk)
+                if "jams" in result
+                else result
+            )
+            self.assertEqual(jam["registration"], "unavailable")
+            self.assertNotIn(
+                self.game.title, [g["title"] for g in jam.get("games", [])]
+            )
+        self.assertEqual(self.post("/api/logout", {}).status_code, 200)
+        self.assertEqual(self.get(self.jam_url).json()["registration"], "open")
+
     def test_empty_and_development_only_data_never_leak(self):
         jam = self.get(self.jam_url).json()
         self.assertEqual(jam["standings"], [])
@@ -225,7 +250,13 @@ class PublicTests(WebsiteCase):
         services.confirm(self.game, PROD, "Ben")
         self.assertEqual(
             self.get("/api/jams").json()["jams"][-1],
-            {"id": self.jam.pk, "name": "Winter", "game_count": 2, "player_count": 3},
+            {
+                "id": self.jam.pk,
+                "name": "Winter",
+                "registration": "open",
+                "game_count": 2,
+                "player_count": 3,
+            },
         )
         jam = self.get(self.jam_url).json()
         self.assertEqual([g["player_count"] for g in jam["games"]], [3, 1])

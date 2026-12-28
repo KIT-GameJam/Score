@@ -1,5 +1,6 @@
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { appConfig } from '../app.config';
 import { LanguageService } from '../language';
@@ -47,7 +48,13 @@ describe('owner dashboard', () => {
 
   async function signIn(games: OwnerGame[] = [game]) {
     http.expectOne({ method: 'GET', url: '/api/session' }).flush(session);
-    http.expectOne('/api/jams').flush({ jams: [jam, { id: 5, name: 'Autumn' }] });
+    http.expectOne('/api/jams').flush({
+      jams: [
+        { ...jam, registration: games.some((g) => g.jam.id === jam.id) ? 'owned' : 'open' },
+        { id: 5, name: 'Autumn', registration: 'open' },
+        { id: 6, name: 'Summer', registration: 'unavailable' },
+      ],
+    });
     http.expectOne('/api/dashboard').flush({ games });
     await component.whenStable();
   }
@@ -55,40 +62,35 @@ describe('owner dashboard', () => {
   it('only loads session data for visitors and handles disabled login', async () => {
     http.expectOne('/api/session').flush({ ...session, user: null, login_available: false });
     await component.whenStable();
-    expect(page.textContent).toContain('isn’t configured');
+    expect(page.textContent).toContain('Sign-in is currently unavailable.');
     expect(page.querySelector('a[href="/auth/login"]')).toBeNull();
     expect(page.textContent).not.toContain('prefix');
   });
 
-  it('offers the remaining jam and sends one CSRF-protected registration', async () => {
-    await signIn();
-    expect(store.available().map((jam) => jam.id)).toEqual([5]);
+  it('lists jams explicitly when the owner has no games', async () => {
+    await signIn([]);
+    expect(page.querySelector('h1')?.textContent).toContain('Choose a jam');
+    expect(page.querySelector('select')).toBeNull();
+    expect(page.querySelector('a[href="/dashboard/jams/2"]')?.textContent).toContain('Spring');
+    expect(page.querySelector('a[href="/dashboard/jams/5"]')?.textContent).toContain('Autumn');
     expect(page.querySelector('a[href="/admin/"]')).toBeNull();
-    store.select(null);
-    store.register(5, 'Snow');
-    store.register(5, 'Snow');
-    const req = http.expectOne({ method: 'POST', url: '/api/dashboard/games' });
-    expect(req.request.headers.get('X-CSRFToken')).toBe('test-token');
-    expect(req.request.body).toEqual({ jam_id: 5, title: 'Snow' });
-    req.flush({ ...game, id: 12, jam: { id: 5, name: 'Autumn' }, title: 'Snow', keys: [] });
-    await component.whenStable();
-    expect(store.available()).toEqual([]);
-    expect(store.current()?.id).toBe(12);
-    expect(page.textContent).not.toContain('prefix');
+    expect(page.querySelector('a[href="/dashboard/jams/6"]')).toBeNull();
+    expect(page.textContent).toContain('Registration unavailable');
+    store.register('No implicit jam');
+    http.expectNone('/api/dashboard/games');
   });
 
-  it('shows the active jam outside the selector for identical long game titles', async () => {
+  it('distinguishes identical long titles and never picks a game arbitrarily', async () => {
     const title = 'A'.repeat(120);
     const autumn = { id: 5, name: 'Autumn' };
     await signIn([
       { ...game, title },
       { ...game, title, id: 12, jam: autumn },
     ]);
-    expect(page.querySelector('app-settings')?.textContent).toContain(jam.name);
-    store.select(12);
-    await component.whenStable();
-    expect(page.querySelector('app-settings')?.textContent).toContain(autumn.name);
-    expect(page.querySelector('app-settings')?.textContent).not.toContain(jam.name);
+    expect(page.querySelector('h1')?.textContent).toContain('Your games');
+    expect(page.querySelector('a[href="/dashboard/jams/2"]')?.textContent).toContain(jam.name);
+    expect(page.querySelector('a[href="/dashboard/jams/5"]')?.textContent).toContain(autumn.name);
+    expect(page.querySelector('app-settings')).toBeNull();
   });
 
   it('keeps saved controls in sync with the server across later achievement writes', async () => {
@@ -125,6 +127,10 @@ describe('owner dashboard', () => {
     await signIn([{ ...game, board_locked: true }]);
     expect(page.querySelector<HTMLSelectElement>('[name=unit]')?.disabled).toBe(true);
     expect(page.querySelector<HTMLSelectElement>('[name=direction]')?.disabled).toBe(true);
+    const help = page.querySelector<HTMLDetailsElement>('app-settings details')!;
+    expect(help.open).toBe(false);
+    help.querySelector('summary')!.click();
+    expect(help.textContent).toContain('Only admins can reset production scores.');
     store.change('achievements', {
       identifier: 'reach_5',
       name: 'Duplicate',
@@ -240,12 +246,19 @@ describe('owner dashboard', () => {
     expect(details.open).toBe(false);
     details.querySelector('summary')!.click();
     expect(details.open).toBe(true);
+    expect(details.textContent).toContain('production results stay unchanged');
+    expect(details.textContent).toContain('Players will count as new');
+    expect(details.textContent).toContain('Players keep their progress and unlocks');
     const reset = details.querySelector('button')!;
     reset.click();
     await component.whenStable();
     const prompt = document.querySelector<HTMLElement>('[role=dialog]')!;
     expect(prompt.textContent).toContain('Race · Spring · Development');
-    expect(prompt.textContent).toContain('high scores only');
+    expect(prompt.textContent).toContain('High scores only');
+    expect(prompt.getAttribute('aria-describedby')).toBe('action-target action-note');
+    expect(prompt.querySelector('#action-target')?.textContent).toContain(
+      'Race · Spring · Development',
+    );
     prompt.querySelector<HTMLButtonElement>('[mat-dialog-close]')!.click();
     await expect.poll(() => prompt.isConnected).toBe(false);
     http.expectNone(url + '/reset');
@@ -259,15 +272,42 @@ describe('owner dashboard', () => {
     req.flush(game);
   });
 
-  it('changes the authenticated client URL for every engine target', async () => {
+  it('pairs each engine and language with its download and key location', async () => {
     await signIn();
-    const select = page.querySelector<HTMLSelectElement>('app-access select')!;
-    for (const id of ['python', 'unity-csharp', 'godot-csharp', 'godot-gdscript']) {
-      select.value = id;
-      select.dispatchEvent(new Event('change'));
+    const integration = page.querySelector<HTMLElement>('app-integration')!;
+    expect(integration.querySelector('select')).toBeNull();
+    expect(integration.querySelector('a[href="/docs/api"]')?.textContent).toContain(
+      'API documentation',
+    );
+    expect(page.textContent).not.toContain(session.api_base_url);
+    expect(page.querySelector('h1')?.textContent?.trim()).toBe('Race');
+    const select = async (choice: string) => {
+      integration.querySelector<HTMLInputElement>(`input[value="${choice}"]`)!.click();
       await component.whenStable();
-      expect(page.querySelector('a[download]')?.getAttribute('href')).toBe(url + '/clients/' + id);
-    }
+    };
+    const download = (target: string, file: string, hint: string) => {
+      const link = integration.querySelector('a[download]')!;
+      expect(link.getAttribute('href')).toBe(url + '/clients/' + target);
+      expect(link.getAttribute('download')).toBe(file);
+      expect(integration.querySelector('.instructions')?.textContent).toContain(hint);
+    };
+    download('godot-gdscript', 'Score.gd', 'autoload');
+    expect(integration.textContent).toContain('res://score.key');
+    await select('godot-csharp');
+    download('godot-csharp', 'Score.cs', 'Godot .NET');
+    expect(integration.textContent).toContain('Native only');
+    expect(integration.textContent).toContain('export filter');
+    await select('unity');
+    expect(integration.querySelector('[name=godot]')).toBeNull();
+    download('unity-csharp', 'Score.cs', 'Assets/Resources/score-key.txt');
+    expect(integration.textContent).toContain('SCORE_API_KEY');
+    await select('python');
+    download('python', 'score.py', 'SCORE_API_KEY');
+    await select('godot');
+    TestBed.inject(LanguageService).set('de');
+    await component.whenStable();
+    download('godot-csharp', 'Score.cs', 'Godot-.NET');
+    expect(integration.textContent).toContain('API-Dokumentation');
   });
 
   it('clears private data if the session expires mid-edit', async () => {
@@ -279,4 +319,109 @@ describe('owner dashboard', () => {
     expect(page.textContent).toContain('session expired');
     expect(page.textContent).not.toContain('prefix');
   });
+});
+
+describe('jam-specific registration', () => {
+  let http: HttpTestingController;
+  let harness: RouterTestingHarness;
+  const autumn = { id: 5, name: 'Autumn' };
+  const page = () => harness.routeNativeElement!;
+
+  beforeEach(async () => {
+    document.cookie = 'csrftoken=test-token; Path=/';
+    TestBed.configureTestingModule({
+      providers: [...appConfig.providers, provideHttpClientTesting()],
+    });
+    TestBed.inject(LanguageService).set('en');
+    http = TestBed.inject(HttpTestingController);
+    harness = await RouterTestingHarness.create();
+  });
+  afterEach(() => {
+    document.cookie = 'csrftoken=; Path=/; Max-Age=0';
+    http.verify();
+  });
+
+  async function visit(path: string, games: OwnerGame[] | null) {
+    await harness.navigateByUrl('/dashboard/jams/' + path);
+    http.expectOne('/api/session').flush({ ...session, user: games ? owner : null });
+    http.expectOne('/api/jams').flush({
+      jams: [
+        ...[jam, autumn].map((j) => ({
+          ...j,
+          registration: games?.some((g) => g.jam.id === j.id) ? 'owned' : 'open',
+        })),
+        { id: 6, name: 'Summer', registration: 'unavailable' },
+      ],
+    });
+    if (games) http.expectOne('/api/dashboard').flush({ games });
+    else http.expectNone('/api/dashboard');
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+  }
+
+  it('keeps the jam on a sign-in retry without sending a callback or picking a dropdown', async () => {
+    await visit('5?error=login_cancelled', null);
+    expect(page().querySelector('h1')?.textContent).toContain('Register a game for Autumn');
+    expect(page().querySelector('a[href="/auth/login?jam=5"]')?.textContent).toContain(
+      'Sign in with itch.io',
+    );
+    expect(page().querySelector('[role=alert]')?.textContent).toContain('Sign-in cancelled');
+    expect(page().querySelector('a[href="/jams/5"]')).not.toBeNull();
+    expect(page().querySelector('select')).toBeNull();
+  });
+
+  it('registers only in the named jam and switches directly to the new game', async () => {
+    await visit('5', [game]);
+    expect(page().querySelector('h1')?.textContent).toContain('Autumn');
+    expect(page().querySelector('select')).toBeNull();
+    const title = page().querySelector<HTMLInputElement>('input[name=title]')!;
+    title.value = ' Snow ';
+    title.dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+    const register = page().querySelector<HTMLButtonElement>('form button')!;
+    register.click();
+    register.click();
+    const req = http.expectOne({ method: 'POST', url: '/api/dashboard/games' });
+    expect(req.request.headers.get('X-CSRFToken')).toBe('test-token');
+    expect(req.request.body).toEqual({ jam_id: 5, title: 'Snow' });
+    req.flush({ ...game, id: 12, jam: autumn, title: 'Snow', keys: [] });
+    await harness.fixture.whenStable();
+    expect(page().querySelector('h1')?.textContent?.trim()).toBe('Snow');
+    expect(page().querySelector('a[href="/games/12"]')).not.toBeNull();
+    expect(page().textContent).not.toContain('prefix');
+    expect(page().textContent).not.toContain('Dashboard');
+  });
+
+  it('resolves an existing game for that jam even when it is not first', async () => {
+    await visit('5', [game, { ...game, id: 12, jam: autumn }]);
+    expect(page().querySelector('a[href="/games/12"]')).not.toBeNull();
+    expect(page().querySelector('a[href="/jams/5"]')?.textContent).toContain('Autumn');
+    expect(page().querySelector('a[href="/dashboard"]')?.textContent).toContain('Switch game');
+    expect(page().querySelector('.register')).toBeNull();
+    http.expectNone('/api/dashboard/games');
+  });
+
+  it('drops drafts and cancelled requests when changing between jam links', async () => {
+    await visit('5', []);
+    const title = page().querySelector<HTMLInputElement>('input[name=title]')!;
+    title.value = 'Do not reuse';
+    title.dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+    page().querySelector<HTMLButtonElement>('form button')!.click();
+    const registration = http.expectOne('/api/dashboard/games');
+    await visit('2', []);
+    expect(registration.cancelled).toBe(true);
+    expect(page().querySelector<HTMLInputElement>('input[name=title]')?.value).toBe('');
+    expect(page().querySelector('h1')?.textContent).toContain('Spring');
+  });
+
+  it.each(['42', '05', '0', 'invalid', '6'])(
+    'never falls back to another jam for %s',
+    async (path) => {
+      await visit(path, [game]);
+      expect(page().querySelector('h1')?.textContent).toContain('unavailable');
+      expect(page().querySelector('form')).toBeNull();
+      expect(page().textContent).not.toContain('Race');
+    },
+  );
 });

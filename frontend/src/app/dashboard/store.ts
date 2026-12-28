@@ -1,6 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
 import { finalize, forkJoin, map, Observable, of, switchMap } from 'rxjs';
 import { copy, ErrorCode } from '../copy';
 import {
@@ -42,31 +43,38 @@ export class DashboardStore {
   private readonly http = inject(HttpClient);
   private readonly destroyRef = inject(DestroyRef);
   private readonly games = signal<OwnerGame[]>([]);
-  private readonly jams = signal<JamPreview[]>([]);
+  readonly jams = signal<JamPreview[]>([]);
+  readonly jamId = inject(ActivatedRoute).snapshot.paramMap.get('jam');
   readonly session = signal<Session | null>(null);
-  readonly selected = signal<number | null>(null);
   readonly busy = signal(false);
   readonly notice = signal<Notice | null>(null);
 
   readonly owned = this.games.asReadonly();
-  readonly current = computed(() => this.games().find((game) => game.id === this.selected()));
-  readonly available = computed(() => {
-    const registered = new Set(this.games().map((game) => game.jam.id));
-    return this.jams().filter((jam) => !registered.has(jam.id));
+  // Only an exact match may open a jam-specific registration or an existing game.
+  readonly jam = computed(() => this.jams().find((jam) => String(jam.id) === this.jamId));
+  readonly unavailable = computed(() => {
+    if (this.jamId === null) return false;
+    const jam = this.jam();
+    return (
+      !jam ||
+      jam.registration === 'unavailable' ||
+      (jam.registration === 'owned' && !this.current())
+    );
   });
-
-  select(id: number | null): void {
-    this.notice.set(null);
-    this.selected.set(id);
-  }
+  readonly current = computed(() => {
+    if (this.jamId === null) return this.games().length === 1 ? this.games()[0] : undefined;
+    return this.games().find((game) => game.jam.id === this.jam()?.id);
+  });
 
   load(): void {
     const data = this.http.get<Session>('/api/session').pipe(
       switchMap((session) => {
-        if (!session.user) return of({ session, jams: [], games: [] });
+        if (!session.user && this.jamId === null) return of({ session, jams: [], games: [] });
         return forkJoin({
           jams: this.http.get<JamList>('/api/jams'),
-          dashboard: this.http.get<{ games: OwnerGame[] }>('/api/dashboard'),
+          dashboard: session.user
+            ? this.http.get<{ games: OwnerGame[] }>('/api/dashboard')
+            : of({ games: [] }),
         }).pipe(map(({ jams, dashboard }) => ({ session, ...jams, ...dashboard })));
       }),
     );
@@ -74,7 +82,6 @@ export class DashboardStore {
       this.session.set(session);
       this.jams.set(jams);
       this.games.set(games);
-      this.selected.set(games[0]?.id ?? null);
     });
   }
 
@@ -82,16 +89,16 @@ export class DashboardStore {
     this.run('logout', this.http.post('/api/logout', {}), () => {
       this.session.update((session) => session && { ...session, user: null });
       this.games.set([]);
-      this.jams.set([]);
-      this.select(null);
+      this.jams.update((jams) => jams.map((jam) => ({ ...jam, registration: 'open' })));
     });
   }
 
-  register(jam_id: number, title: string): void {
-    const request = this.http.post<OwnerGame>('/api/dashboard/games', { jam_id, title });
+  register(title: string): void {
+    const jam = this.jam();
+    if (jam?.registration !== 'open' || this.current() || !this.session()?.user) return;
+    const request = this.http.post<OwnerGame>('/api/dashboard/games', { jam_id: jam.id, title });
     this.run('register', request, (game) => {
       this.games.update((games) => [...games, game]);
-      this.select(game.id);
       this.notice.set({ section: 'settings', message: 'created' });
     });
   }
@@ -101,7 +108,9 @@ export class DashboardStore {
     body: ChangeBody[S],
     done?: (game: OwnerGame) => void,
   ): void {
-    const url = '/api/dashboard/games/' + this.selected() + '/' + section;
+    const game = this.current();
+    if (!game) return;
+    const url = '/api/dashboard/games/' + game.id + '/' + section;
     this.run(section, this.http.post<OwnerGame>(url, body), (game) => {
       this.replace(game);
       done?.(game);
@@ -110,7 +119,9 @@ export class DashboardStore {
   }
 
   key(environment: Environment, action: 'rotate' | 'revoke', reveal: (key: string) => void): void {
-    const url = '/api/dashboard/games/' + this.selected() + '/keys';
+    const game = this.current();
+    if (!game) return;
+    const url = '/api/dashboard/games/' + game.id + '/keys';
     const request = this.http.post<{ game: OwnerGame; key: string | null }>(url, {
       environment,
       action,
@@ -143,7 +154,6 @@ export class DashboardStore {
             this.session.set(null);
             this.jams.set([]);
             this.games.set([]);
-            this.select(null);
             section = 'load';
           }
           this.notice.set({ section, error });

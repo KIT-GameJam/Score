@@ -2,8 +2,10 @@
 
 [Specifications](README.md) · [Game API](04-game-api.md)
 
-The developer selects an engine and language in the dashboard and downloads
-one source file. Each file should include the API base URL and version,
+The dashboard offers labeled icons for Godot, Unity and Python. Only Godot
+needs a GDScript or C# choice. Keep the file download beside that choice,
+show where the selected client reads its key and link to `/docs/api`.
+Each file should include the API base URL and version,
 request handling, configuration instructions and a short example. Changing
 from development to production should only require changing the key.
 
@@ -60,6 +62,7 @@ Bound retries, report failures and keep the game playable during outages.
 
 ## Acceptance checks
 
+- [ ] Mouse and keyboard selections update the download, filename and key instructions together. The two C# downloads have different contents.
 - [ ] Each generated file contains the lookup and confirmation example and works with its documented configuration.
 - [ ] The example suggests a different name on a mismatch and checks the replacement before confirming it.
 - [ ] Cancelling at the name prompt or after a collision warning records no participation.

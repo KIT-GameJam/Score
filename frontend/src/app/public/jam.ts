@@ -12,7 +12,16 @@ import { Status } from './status';
     @if (feed().data; as jam) {
       <div class="page-header">
         <a class="back" routerLink="/">← {{ t().back }}</a>
-        <h1>{{ jam.name }}</h1>
+        <div class="row split">
+          <h1>{{ jam.name }}</h1>
+          @if (jam.registration === 'unavailable') {
+            <small>{{ t().registrationUnavailable }}</small>
+          } @else {
+            <a class="button" [routerLink]="['/dashboard/jams', jam.id]">{{
+              jam.registration === 'owned' ? t().manageGame : t().registerLink
+            }}</a>
+          }
+        </div>
       </div>
       <app-status [state]="feed()" />
       <div class="columns">
@@ -47,6 +56,10 @@ import { Status } from './status';
           } @else {
             <p class="empty">{{ t().noGames }}</p>
           }
+          <details class="small">
+            <summary>{{ t().scoring }}</summary>
+            <p>{{ t().pointsHint }}</p>
+          </details>
         </section>
       </div>
     } @else {
@@ -56,6 +69,17 @@ import { Status } from './status';
   styles: `
     .directory th:last-child {
       width: 5.25rem;
+    }
+    details {
+      margin-top: 1rem;
+      color: var(--muted);
+    }
+    summary {
+      width: fit-content;
+      cursor: pointer;
+    }
+    p {
+      margin-top: 0.4rem;
     }
   `,
 })

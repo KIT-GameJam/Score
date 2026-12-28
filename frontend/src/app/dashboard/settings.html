@@ -1,9 +1,6 @@
 <div class="dashboard-group">
   <form class="stack" #settings="ngForm" (ngSubmit)="save(settings)">
-    <div class="row split">
-      <h2>{{ t().settings }}</h2>
-      <small>{{ game().jam.name }}</small>
-    </div>
+    <h2>{{ t().settings }}</h2>
     <label
       >{{ t().title }}
       <input
@@ -46,7 +43,10 @@
       </label>
     </div>
     @if (game().board_locked) {
-      <small>{{ t().boardLocked }}</small>
+      <details class="small muted">
+        <summary>{{ t().boardLocked }}</summary>
+        <p>{{ t().boardReason }}</p>
+      </details>
     }
     <app-notice section="settings" />
     <div>

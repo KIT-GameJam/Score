@@ -17,14 +17,26 @@ class ItchLoginTests(TestCase):
     def get(self, url, params=None):
         return self.client.get(url, params, secure=True, HTTP_HOST=settings.SITE_HOST)
 
-    def start(self):
-        response = self.get("/auth/login")
+    def start(self, **params):
+        response = self.get("/auth/login", params)
         self.assertIn("no-store", response["Cache-Control"])
         dest = urlsplit(response.url)
         self.assertEqual(
             (dest.scheme, dest.netloc, dest.path), ("https", "itch.io", "/user/oauth")
         )
         query = {key: values[0] for key, values in parse_qs(dest.query).items()}
+        self.assertEqual(
+            set(query),
+            {
+                "client_id",
+                "response_type",
+                "redirect_uri",
+                "scope",
+                "code_challenge",
+                "code_challenge_method",
+                "state",
+            },
+        )
         self.assertEqual(query["client_id"], settings.ITCH_CLIENT_ID)
         self.assertEqual(query["response_type"], "code")
         self.assertEqual(
@@ -44,8 +56,6 @@ class ItchLoginTests(TestCase):
     def test_pkce_uses_the_same_callback_and_never_stores_the_token(self, connection):
         admin = User.objects.create_superuser(username="same")
         query = self.start()
-        self.assertNotIn("code_verifier", query)
-        self.assertNotIn("client_secret", query)
         conn = connection.return_value
         reply = conn.getresponse.return_value
         reply.status = 200
@@ -53,7 +63,7 @@ class ItchLoginTests(TestCase):
             b'{"access_token":"private-token"}',
             b'{"user":{"id":42,"username":"same"}}',
         ]
-        params = {"state": query["state"], "code": "short-lived"}
+        params = {"state": query["state"], "code": "short-lived", "jam": "5"}
         response = self.get("/auth/callback", params)
         self.assertEqual(response.url, "/dashboard")
         self.assertEqual(response["Referrer-Policy"], "no-referrer")
@@ -97,6 +107,81 @@ class ItchLoginTests(TestCase):
         self.assertEqual(self.get("/auth/callback", params).url, itch.FAILED)
         self.assertEqual(connection.call_count, 2)
 
+    @patch("gateway.itch._profile", return_value=(32, "Ada"))
+    def test_jam_is_server_side_and_login_rotates_the_session_and_csrf_token(
+        self, profile
+    ):
+        self.get("/api/session")
+        csrf = self.client.cookies[settings.CSRF_COOKIE_NAME].value
+        query = self.start(jam=4, next="https://example.org/")
+        session = self.client.session
+        self.assertEqual(session[itch.SESSION_KEY]["jam_id"], 4)
+        params = {
+            "state": query["state"],
+            "code": "ok",
+            "jam": "5",
+            "next": "//example.org/",
+        }
+        self.assertEqual(self.get("/auth/callback", params).url, "/dashboard/jams/4")
+        self.assertNotEqual(self.client.session.session_key, session.session_key)
+        self.assertNotEqual(self.client.cookies[settings.CSRF_COOKIE_NAME].value, csrf)
+        self.assertEqual(self.get("/api/session").json()["user"]["name"], "Ada")
+        self.assertNotIn(itch.SESSION_KEY, self.client.session)
+        self.assertEqual(self.get("/auth/callback", params).url, itch.FAILED)
+        profile.assert_called_once()
+
+    def test_invalid_or_duplicate_jams_do_not_replace_a_pending_login(self):
+        current = self.start(jam=2**53 - 1)
+        for jam in (
+            "",
+            "0",
+            "-1",
+            "+1",
+            "04",
+            " 4",
+            "4\n",
+            "４",
+            "4.0",
+            "4/5",
+            "https://example.org",
+            "9" * 5000,
+            str(2**53),
+            ["4", "4"],
+            ["4", "5"],
+        ):
+            with self.subTest(jam=jam):
+                self.assertEqual(self.get("/auth/login", {"jam": jam}).url, itch.FAILED)
+        response = self.get(
+            "/auth/callback", {"state": current["state"], "error": "access_denied"}
+        )
+        self.assertEqual(
+            response.url, f"/dashboard/jams/{2**53 - 1}?error=login_cancelled"
+        )
+        self.assertNotIn(itch.SESSION_KEY, self.client.session)
+
+    @patch("gateway.itch._profile", side_effect=TimeoutError)
+    def test_matching_errors_and_ambiguous_callbacks_return_to_the_same_jam(
+        self, profile
+    ):
+        for params in (
+            {},
+            {"error": "server_error"},
+            {"code": ["bad", "ok"]},
+            {"error": ["server_error", "access_denied"]},
+            {"code": "ok", "error": "access_denied"},
+            {"code": "timeout"},
+        ):
+            with self.subTest(params=params):
+                query = self.start(jam=1)
+                response = self.get(
+                    "/auth/callback", {"state": query["state"], **params}
+                )
+                self.assertEqual(response.url, "/dashboard/jams/1?error=login_failed")
+                self.assertNotIn(itch.SESSION_KEY, self.client.session)
+                self.assertIsNone(self.get("/api/session").json()["user"])
+        profile.assert_called_once()
+        self.assertEqual(profile.call_args.args[0], "timeout")
+
     @patch("gateway.itch._profile")
     def test_existing_identity_reused_after_rename_and_disabled_accounts_rejected(
         self, profile
@@ -116,9 +201,9 @@ class ItchLoginTests(TestCase):
         user.is_active = False
         user.save()
         response = self.get(
-            "/auth/callback", {"code": "ok", "state": self.start()["state"]}
+            "/auth/callback", {"code": "ok", "state": self.start(jam=4)["state"]}
         )
-        self.assertEqual(response.url, itch.FAILED)
+        self.assertEqual(response.url, "/dashboard/jams/4?error=login_failed")
         self.assertIsNone(self.get("/api/session").json()["user"])
 
     @patch("gateway.itch._profile")
@@ -134,14 +219,15 @@ class ItchLoginTests(TestCase):
             self.get("/auth/callback", {"code": "ok", "state": first["state"]}).url,
             itch.FAILED,
         )
-        expired = self.start()
+        expired = self.start(jam=4)
         with patch("gateway.itch.time.time", return_value=10**10):
             self.assertEqual(
                 self.get(
                     "/auth/callback", {"code": "ok", "state": expired["state"]}
                 ).url,
-                itch.FAILED,
+                "/dashboard/jams/4?error=login_failed",
             )
+        self.assertNotIn(itch.SESSION_KEY, self.client.session)
         denied = self.get(
             "/auth/callback", {"error": "access_denied", "state": self.start()["state"]}
         )
@@ -150,14 +236,19 @@ class ItchLoginTests(TestCase):
 
     @patch("gateway.itch._profile", return_value=(32, "Ada"))
     def test_denial_from_stale_tab_does_not_cancel_current_login(self, profile):
-        first, current = self.start(), self.start()
+        first, current = self.start(jam=3), self.start(jam=4)
         denial = self.get(
             "/auth/callback", {"state": first["state"], "error": "access_denied"}
         )
         self.assertEqual(denial.url, itch.FAILED)
+        ambiguous = self.get(
+            "/auth/callback",
+            {"state": [first["state"], current["state"]], "code": "ok"},
+        )
+        self.assertEqual(ambiguous.url, itch.FAILED)
         profile.assert_not_called()
         success = self.get("/auth/callback", {"state": current["state"], "code": "ok"})
-        self.assertEqual(success.url, "/dashboard")
+        self.assertEqual(success.url, "/dashboard/jams/4")
         self.assertEqual(self.get("/api/session").json()["user"]["name"], "Ada")
         self.assertNotIn(itch.SESSION_KEY, self.client.session)
 

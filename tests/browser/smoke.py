@@ -20,6 +20,7 @@ user = User.objects.create_user(username="tester")
 password = secrets.token_urlsafe(32)
 User.objects.create_superuser(username="organizer", password=password)
 jam = Jam.objects.create(name="Winter Jam")
+Jam.objects.create(name="Spring Jam")
 game = services.register_game(user, jam, "Orbit")
 services.save_achievement(user, game, "first", "First landing", "Touch down safely.")
 for name, score in (("ADA", 97), ("SAM", 80), ("RIN", 80), ("LEO", 45)):
@@ -121,6 +122,55 @@ def screenshot(page, name):
         page.screenshot(path=Path(directory) / f"{name}.png", full_page=True)
 
 
+def check_integrations(page, api, credential):
+    integration = page.locator("app-integration")
+    expect(integration.locator("select")).to_have_count(0)
+    expect(integration).not_to_contain_text(api)
+    expect(integration.locator("img")).to_have_count(3)
+    expect(integration.get_by_role("radio", name="Godot")).to_be_checked()
+
+    def download(filename, setup, marker):
+        expect(integration).to_contain_text(setup)
+        with page.expect_download() as downloading:
+            integration.get_by_role("link", name=f"Download {filename}").click()
+        item = downloading.value
+        assert item.suggested_filename == filename
+        source = item.path().read_text(encoding="utf-8")
+        assert api + "/v1" in source and credential not in source
+        assert marker in source
+
+    download("Score.gd", "res://score.key", "extends Node")
+    integration.get_by_role("radio", name="C#").check()
+    download("Score.cs", "Godot .NET", "Godot")
+    integration.locator(".platforms label").filter(has_text="Unity").click()
+    expect(integration.get_by_role("radio", name="GDScript")).to_have_count(0)
+    download("Score.cs", "Assets/Resources/score-key.txt", "UnityEngine")
+    integration.get_by_role("radio", name="Unity").press("ArrowRight")
+    expect(integration.get_by_role("radio", name="Python")).to_be_checked()
+    download("score.py", "SCORE_API_KEY", "import asyncio")
+    dashboard = page.url
+    integration.get_by_role("link", name="API documentation").click()
+    expect(page.get_by_role("heading", name="Game API")).to_be_visible()
+    expect(page.locator("#api-base")).to_have_text(api + "/v1")
+    expect(page.locator(".endpoints details")).to_have_count(7)
+    page.locator("#progress summary").click()
+    expect(page.locator("#progress .request-url")).to_have_text(
+        f"POST {api}/v1/progress"
+    )
+    expect(page.locator("#progress pre").first).to_contain_text('"progress": 75')
+    assert credential not in page.content()
+    page.set_viewport_size({"width": 320, "height": 720})
+    page.get_by_role("button", name="Deutsch").click()
+    expect(page.get_by_role("heading", name="Spiel-API")).to_be_visible()
+    expect(page.locator("#progress pre").first).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    page.get_by_role("button", name="English").click()
+    page.set_viewport_size({"width": 1280, "height": 900})
+    page.locator("app-api-reference a.back").click()
+    expect(page).to_have_url(dashboard)
+    expect(page.get_by_role("heading", name="Skyline")).to_be_visible()
+
+
 def check_site(page, port, seed):
     site = f"https://score.localhost:{port}"
     api = f"https://api.localhost:{port}"
@@ -135,12 +185,16 @@ def check_site(page, port, seed):
     page.goto(site)
     winter = page.get_by_role("link", name="Winter Jam")
     expect(winter).to_be_visible()
+    register = page.get_by_role("link", name="Register a game", exact=True)
+    expect(register).to_have_count(0)
     screenshot(page, "jams")
     winter.click()
     expect(page.get_by_role("heading", name="Winter Jam")).to_be_visible()
     board = page.locator("app-board")
     expect(board.locator("tbody tr")).to_have_count(4)
     expect(board.locator("td [data-rank]")).to_have_text(["1", "2", "2", "4"])
+    jam_route = f"/dashboard/jams/{seed['jam']}"
+    expect(register).to_have_attribute("href", jam_route)
     screenshot(page, "jam")
 
     # A real production write in this disposable database should be visible
@@ -159,6 +213,7 @@ def check_site(page, port, seed):
     expect(board.locator("tbody")).not_to_contain_text("ALEX")
     page.get_by_role("link", name="ADA").click()
     expect(page.get_by_role("heading", name="ADA")).to_be_visible()
+    expect(page.locator("main")).to_contain_text("Everyone playing as ADA")
     expect(page.locator("main")).to_contain_text("First landing")
     expect(page.locator("main")).to_contain_text("9,700 pts")
     page.get_by_role("button", name="Deutsch").click()
@@ -174,15 +229,33 @@ def check_site(page, port, seed):
     screenshot(page, "game-de")
     page.get_by_role("button", name="English").click()
     page.set_viewport_size({"width": 1280, "height": 900})
+    page.goto(site + jam_route)
+    expect(
+        page.get_by_role("heading", name="Register a game for Winter Jam")
+    ).to_be_visible()
+    expect(page.locator("main")).to_contain_text("Sign-in is currently unavailable")
+    page.get_by_role("link", name="Cancel").click()
+    expect(register).to_be_visible()
     page.goto(site + "/admin/login/")
     page.locator("#id_username").fill("organizer")
     page.locator("#id_password").fill(seed["password"])
     page.locator('input[type="submit"]').click()
     page.wait_for_url(site + "/admin/")
     page.goto(site + "/dashboard")
-    page.locator('select[name="jam"]').select_option(label="Winter Jam")
+    expect(page.get_by_role("heading", name="Choose a jam")).to_be_visible()
+    page.goto(site + f"/jams/{seed['jam']}")
+    register.click()
+    page.wait_for_url(site + jam_route)
+    expect(
+        page.get_by_role("heading", name="Register a game for Winter Jam")
+    ).to_be_visible()
+    expect(page.locator("select")).to_have_count(0)
     page.locator('input[name="title"]').fill("Skyline")
     page.get_by_role("button", name="Register game").click()
+    expect(page.get_by_role("heading", name="Skyline")).to_be_visible()
+    page.get_by_role("link", name="Winter Jam", exact=True).click()
+    page.get_by_role("link", name="Manage game").click()
+    expect(page.get_by_role("heading", name="Skyline")).to_be_visible()
     page.locator('select[name="unit"]').select_option("time_ms")
     expect(page.locator('select[name="direction"]')).to_have_value("lower")
     page.get_by_role("button", name="Save changes").click()
@@ -226,24 +299,22 @@ def check_site(page, port, seed):
         data={"name": "Tester", "progress": 25},
     )
     assert response.ok
-    page.get_by_text("Reset development data", exact=True).click()
+    page.get_by_text("Reset test results", exact=True).click()
+    expect(page.locator("app-access details")).to_contain_text(
+        "production results stay unchanged"
+    )
     page.locator('input[value="full"]').check()
     page.get_by_role("button", name="Reset", exact=True).click()
     dialog.get_by_role("button", name="Reset", exact=True).click()
-    expect(page.get_by_text("Development data reset.")).to_be_visible()
+    expect(page.get_by_text("Test results reset.")).to_be_visible()
     result = page.request.get(
         api + "/v1/player?name=tester", headers={"X-API-Key": credential}
     )
     assert result.json()["played_this_game"] is False
-    page.locator("app-access select").select_option("python")
-    with page.expect_download() as downloading:
-        page.get_by_role("link", name="Download").click()
-    download = downloading.value
-    assert download.suggested_filename == "score.py"
-    source = download.path().read_text(encoding="utf-8")
-    assert api + "/v1" in source and credential not in source
+    check_integrations(page, api, credential)
     page.get_by_role("button", name="Sign out").click()
-    expect(page.get_by_role("heading", name="Add your game")).to_be_visible()
+    expect(page.locator("main")).to_contain_text("Sign-in is currently unavailable")
+    expect(page.locator("app-access")).to_have_count(0)
     assert not errors, errors
     print(
         "Both hosts, live ranks, localized player pages and dashboard actions passed."

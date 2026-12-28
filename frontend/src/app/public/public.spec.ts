@@ -59,11 +59,35 @@ describe('public pages', () => {
       'Players',
     ]);
     expect(table.querySelector('tbody a')?.getAttribute('href')).toBe('/jams/8');
+    expect(page().querySelector('a[href^="/dashboard"]')).toBeNull();
+    expect(page().textContent).not.toContain('How scores work');
     expect([...table.querySelectorAll('td')].map((el) => el.textContent?.trim())).toEqual([
       '7',
       '14',
     ]);
     expect(page().querySelector('[role=status]')?.textContent?.trim()).toBe('');
+  });
+
+  it('keeps the registration or management link tied to the visible jam', async () => {
+    await harness.navigateByUrl('/jams/8');
+    next('/api/jams/8', { ...jam, games: [], standings: [], registration: 'open' });
+    const action = () => page().querySelector('a[href="/dashboard/jams/8"]')!;
+    expect(action().textContent?.trim()).toBe('Register a game');
+    expect(page().querySelector('details')?.open).toBe(false);
+    next('/api/jams/8', { ...jam, games: [], standings: [], registration: 'owned' }, 3000);
+    expect(action().textContent?.trim()).toBe('Manage game');
+    language.set('de');
+    harness.detectChanges();
+    expect(action().textContent?.trim()).toBe('Spiel verwalten');
+    next('/api/jams/8', { ...jam, games: [], standings: [], registration: 'unavailable' }, 3000);
+    expect(page().querySelector('a[href^="/dashboard"]')).toBeNull();
+    expect(page().textContent).toContain('Anmeldung nicht verfügbar');
+    await harness.navigateByUrl('/jams/9');
+    expect(page().querySelector('a[href="/dashboard/jams/8"]')).toBeNull();
+    next('/api/jams/9', { ...jam, id: 9, games: [], standings: [], registration: 'open' });
+    expect(page().querySelector('a[href="/dashboard/jams/9"]')?.textContent?.trim()).toBe(
+      'Spiel anmelden',
+    );
   });
 
   it('preserves tied ranks and a name filter across failed and successful updates', async () => {
@@ -130,7 +154,7 @@ describe('public pages', () => {
     });
     expect(page().textContent).toContain('Road star');
     expect(page().textContent).toContain('No score');
-    expect(page().textContent).toContain('Arcade names are shared');
+    expect(page().textContent).toContain('Everyone playing as ALEX shares these results.');
     await harness.navigateByUrl('/jams/9/players/ALEX');
     expect(page().textContent).not.toContain('Road star');
     next('/api/jams/9/players/ALEX', {

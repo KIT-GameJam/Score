@@ -17,7 +17,7 @@ export interface DialogData {
   template: `
     <div class="stack pad">
       <h2 id="action-title">{{ data.title }}</h2>
-      <strong>{{ data.game }} · {{ t()[data.environment] }}</strong>
+      <strong id="action-target">{{ data.game }} · {{ t()[data.environment] }}</strong>
       <p id="action-note">{{ data.details }}</p>
       @if (data.key; as key) {
         <code>{{ key }}</code>

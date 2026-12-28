@@ -43,26 +43,7 @@
     <app-notice section="keys" />
   </section>
   <section class="stack">
-    <h2>{{ t().clients }}</h2>
-    <p class="muted small">{{ t().clientTip }}</p>
-    <code>{{ apiBaseUrl() }}</code>
-    <label
-      >{{ t().engine }}
-      <select #engine (change)="target.set(engine.value)">
-        <option value="godot-gdscript">Godot · GDScript</option>
-        <option value="godot-csharp">Godot · C# ({{ t().native }})</option>
-        <option value="unity-csharp">Unity · C#</option>
-        <option value="python">Python ({{ t().native }})</option>
-      </select>
-    </label>
-    <div>
-      <a
-        class="button"
-        [href]="'/api/dashboard/games/' + game().id + '/clients/' + target()"
-        download
-        >{{ t().download }}</a
-      >
-    </div>
+    <app-integration [game]="game()" />
   </section>
   <section class="stack">
     <details>
@@ -78,7 +59,9 @@
             (change)="scope.set('highscore')"
             [disabled]="store.busy()"
           />
-          {{ t().highscoreOnly }}
+          <span
+            >{{ t().highscoreOnly }}<small>{{ t().clearBoard }}</small></span
+          >
         </label>
         <label class="scope">
           <input
@@ -89,7 +72,9 @@
             (change)="scope.set('full')"
             [disabled]="store.busy()"
           />
-          {{ t().full }}
+          <span
+            >{{ t().full }}<small>{{ t().clearFull }}</small></span
+          >
         </label>
         <div>
           <button

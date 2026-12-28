@@ -1,0 +1,74 @@
+:host {
+  display: grid;
+  gap: 0.8rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.platforms {
+  display: flex;
+  justify-content: space-between;
+  align-items: stretch;
+  border-bottom: 1px solid var(--rule);
+}
+label {
+  display: flex;
+  gap: 0.42rem;
+  align-items: center;
+  cursor: pointer;
+}
+input {
+  cursor: pointer;
+  margin: 0;
+  accent-color: var(--red);
+}
+.platforms label {
+  position: relative;
+  padding: 0.5rem 0.25rem 0.6rem;
+  min-height: 2.75rem;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px;
+  &:hover {
+    color: var(--red);
+  }
+  &:has(:checked) {
+    border-color: var(--accent);
+  }
+  &:has(:focus-visible) {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+.platforms input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+.download {
+  gap: 0.65rem;
+  font-size: 0.94rem;
+}
+.download a {
+  margin-left: auto;
+}
+.languages {
+  gap: 0.8rem;
+}
+.languages label {
+  min-height: 2rem;
+  font-weight: 500;
+}
+.instructions p + p {
+  margin-top: 0.35rem;
+}
+@media (max-width: 24rem), (min-width: 48.01rem) and (max-width: 55rem) {
+  label {
+    gap: 0.3rem;
+    font-size: 0.875rem;
+  }
+  .platforms label {
+    padding-inline: 0;
+  }
+  .languages {
+    gap: 0.55rem;
+  }
+}

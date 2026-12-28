@@ -1,15 +1,18 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule, NgForm } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { LanguageService } from '../language';
 import { pageTitle } from '../public/feed';
+import { NotFound } from '../public/status';
 import { DashboardStore } from './store';
 import { Settings } from './settings';
 import { Access } from './access';
 import { Notice } from './notice';
 
 @Component({
-  imports: [RouterLink, FormsModule, Settings, Access, Notice],
+  selector: 'app-dashboard',
+  imports: [RouterLink, FormsModule, Settings, Access, Notice, NotFound],
   providers: [DashboardStore],
   templateUrl: './dashboard.html',
   styles: `
@@ -17,33 +20,40 @@ import { Notice } from './notice';
       max-width: 32rem;
       gap: 1.15rem;
     }
-    .register .button {
-      justify-self: start;
-    }
-    .chooser {
+    .page-header:has(.game-links) {
+      padding-bottom: 1rem;
       border-bottom: 1px solid var(--rule);
-      padding-block: 0.6rem 1.2rem;
-    }
-    .choice {
-      grid-template-columns: auto minmax(0, 22rem);
-      align-items: center;
-      gap: 0.4rem 1rem;
-      max-width: 100%;
     }
     .session,
-    .chooser a {
+    .game-links {
       font-size: 0.94rem;
+    }
+    .session {
+      margin-left: auto;
     }
     .columns {
       grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
     }
+    .choices {
+      max-width: 42rem;
+    }
+    .choices .row {
+      padding-block: 0.8rem;
+    }
+    .choices a {
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .choices a span:first-child {
+      text-decoration: underline;
+      text-underline-offset: 0.18em;
+    }
+    .choices a:hover {
+      background: var(--wash);
+    }
     @media (max-width: 48rem) {
-      .columns,
-      .choice {
+      .columns {
         grid-template-columns: minmax(0, 1fr);
-      }
-      .choice {
-        width: 100%;
       }
     }
   `,
@@ -52,25 +62,44 @@ export class Dashboard {
   protected readonly store = inject(DashboardStore);
   protected readonly t = inject(LanguageService).t;
   protected readonly loginError = inject(ActivatedRoute).snapshot.queryParamMap.get('error');
-  protected jamId: number | null = null;
-  protected title = '';
+  protected readonly loginUrl = computed(() => {
+    const jam = this.store.jam();
+    return jam ? '/auth/login?jam=' + jam.id : '/auth/login';
+  });
+  protected readonly heading = computed(() => {
+    const jam = this.store.jam();
+    if (this.store.unavailable()) return this.t().notFound;
+    const game = this.store.current();
+    if (game) return game.title;
+    if (jam) return this.t().registerFor(jam.name);
+    if (this.store.session()?.user && !this.store.owned().length) return this.t().chooseJam;
+    return this.t().owner;
+  });
 
   constructor() {
-    pageTitle(() => this.t().dashboard);
+    pageTitle(() => (this.store.session() ? this.heading() : this.t().dashboard));
     this.store.load();
   }
 
-  protected select(id: number | null): void {
-    this.jamId = null;
-    this.title = '';
-    this.store.select(id);
-  }
-
-  protected register(form: NgForm): void {
-    if (form.invalid || !this.jamId) {
+  protected register(form: NgForm, title: string): void {
+    if (form.invalid) {
       form.control.markAllAsTouched();
       return;
     }
-    this.store.register(this.jamId, this.title.trim());
+    this.store.register(title.trim());
   }
+}
+
+// A different jam starts a fresh form, cancels pending requests and closes key dialogs,
+// including when Angular reuses the route for browser Back or Forward.
+@Component({
+  imports: [Dashboard],
+  template: `
+    @for (id of [params().get('jam')]; track id) {
+      <app-dashboard />
+    }
+  `,
+})
+export class DashboardRoute {
+  protected readonly params = toSignal(inject(ActivatedRoute).paramMap, { requireSync: true });
 }

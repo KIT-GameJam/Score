@@ -6,10 +6,11 @@ import { Environment, OwnerGame } from '../models';
 import { DashboardStore } from './store';
 import { Notice } from './notice';
 import { ActionDialog, DialogData } from './dialog';
+import { Integration } from './integration';
 
 @Component({
   selector: 'app-access',
-  imports: [Notice],
+  imports: [Notice, Integration],
   templateUrl: './access.html',
   styles: `
     .key {
@@ -36,8 +37,12 @@ import { ActionDialog, DialogData } from './dialog';
       align-items: start;
       gap: 0.6rem;
       font-size: 0.94rem;
-      font-weight: 400;
+      font-weight: 600;
       cursor: pointer;
+    }
+    .scope small {
+      display: block;
+      margin-top: 0.15rem;
     }
     .scope input {
       width: 1rem;
@@ -50,10 +55,8 @@ import { ActionDialog, DialogData } from './dialog';
 })
 export class Access {
   readonly game = input.required<OwnerGame>();
-  readonly apiBaseUrl = input.required<string>();
   protected readonly t = inject(LanguageService).t;
   protected readonly store = inject(DashboardStore);
-  protected readonly target = signal('godot-gdscript');
   protected readonly scope = signal<'full' | 'highscore'>('highscore');
   private readonly gameLabel = computed(() => this.game().title + ' · ' + this.game().jam.name);
   private readonly dialog = inject(MatDialog);
@@ -105,7 +108,7 @@ export class Access {
         game: this.gameLabel(),
         environment: 'development',
         title: scope === 'full' ? t.full : t.highscoreOnly,
-        details: scope === 'full' ? t.clearFull : t.clearBoard,
+        details: (scope === 'full' ? t.clearFull : t.clearBoard) + ' ' + t.resetUndo,
         confirm: t.reset,
       },
       () => this.store.change('reset', { environment: 'development', scope }),
@@ -116,7 +119,7 @@ export class Access {
     const ref = this.dialog.open<ActionDialog, DialogData, boolean>(ActionDialog, {
       data,
       ariaLabelledBy: 'action-title',
-      ariaDescribedBy: 'action-note',
+      ariaDescribedBy: 'action-target action-note',
       width: '28rem',
       maxWidth: 'calc(100vw - 2rem)',
       enterAnimationDuration: 0,

@@ -1,4 +1,4 @@
-"""Anonymous production reads. Keep development data out of all aggregates."""
+"""Public production reads. Only the registration action varies by session."""
 
 from django.db.models import Count, Prefetch
 from django.http import Http404
@@ -15,6 +15,19 @@ def jam_info(jam):
     return {"id": jam.pk, "name": jam.name}
 
 
+def registrations(request, jam_id=None):
+    """A removed game reserves its owner's slot. Never return its details."""
+    if not request.user.is_authenticated:
+        return {}
+    games = Game.objects.filter(owner=request.user)
+    if jam_id is not None:
+        games = games.filter(jam_id=jam_id)
+    return {
+        pk: "unavailable" if removed_at else "owned"
+        for pk, removed_at in games.values_list("jam_id", "removed_at")
+    }
+
+
 def production():
     return Participation.objects.active().filter(
         player__environment=Environment.PRODUCTION
@@ -23,6 +36,7 @@ def production():
 
 @router.get("/jams")
 def jams(request):
+    owned = registrations(request)
     games = dict(Game.objects.active().values_list("jam_id").annotate(n=Count("pk")))
     players = dict(
         production()
@@ -33,6 +47,7 @@ def jams(request):
         "jams": [
             {
                 **jam_info(jam),
+                "registration": owned.get(jam.pk, "open"),
                 "game_count": games.get(jam.pk, 0),
                 "player_count": players.get(jam.pk, 0),
             }
@@ -52,6 +67,7 @@ def jam_detail(request, jam_id: int):
     )
     return {
         **jam_info(jam),
+        "registration": registrations(request, jam.pk).get(jam.pk, "open"),
         "games": [
             {
                 "id": game.pk,

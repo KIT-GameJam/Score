@@ -19,6 +19,13 @@ import { DashboardStore } from './store';
   imports: [FormsModule, Notice],
   templateUrl: './settings.html',
   styles: `
+    summary {
+      cursor: pointer;
+      width: fit-content;
+    }
+    details p {
+      margin-top: 0.4rem;
+    }
     #achievement-editor form {
       padding-block: 1.25rem;
       border-bottom: 1px solid var(--rule);

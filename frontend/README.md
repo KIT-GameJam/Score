@@ -21,8 +21,10 @@ forwards `/api/`, `/admin/`, `/auth/` and `/static/` requests to Django and keep
 the original host for session and CSRF checks. To try the dashboard locally
 without itch.io, sign in with a development administrator account at
 [/admin/](http://localhost:4200/admin/) and visit
-[/dashboard](http://localhost:4200/dashboard). No example players or games
-are added by the frontend.
+the [jam directory](http://localhost:4200/). Open a jam and select
+**Register a game**. The [dashboard](http://localhost:4200/dashboard)
+opens existing games. The [game API reference](http://localhost:4200/docs/api)
+is available without signing in. The frontend adds no example players or games.
 
 The language switch changes the current page in place and stores only the
 chosen language. Developer text and arcade names remain unchanged. Visible
@@ -52,3 +54,10 @@ The production build writes static files to `dist/score/browser/` and
 dependency notices to `dist/score/3rdpartylicenses.txt`. The
 [frontend image](Dockerfile) packages both for Caddy. Browser assets,
 including the Space Grotesk font, are served locally.
+
+The [Godot](https://github.com/simple-icons/simple-icons/blob/develop/icons/godotengine.svg),
+[Unity](https://github.com/simple-icons/simple-icons/blob/develop/icons/unity.svg)
+and [Python](https://github.com/simple-icons/simple-icons/blob/develop/icons/python.svg)
+SVGs in `public/icons` use paths from
+[Simple Icons](https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md)
+with local fill colors. They make no requests to a third-party CDN.

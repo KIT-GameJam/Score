@@ -18,7 +18,11 @@ export interface Jam {
   name: string;
 }
 
-export interface JamPreview extends Jam {
+interface JamChoice extends Jam {
+  registration: 'open' | 'owned' | 'unavailable';
+}
+
+export interface JamPreview extends JamChoice {
   game_count: number;
   player_count: number;
 }
@@ -38,7 +42,7 @@ export interface Game {
   title: string;
 }
 
-export interface JamPage extends Jam {
+export interface JamPage extends JamChoice {
   games: (Game & { player_count: number })[];
   standings: Standing[];
 }

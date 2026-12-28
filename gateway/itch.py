@@ -3,6 +3,7 @@
 import base64
 import hashlib
 import json
+import re
 import secrets
 import time
 from http.client import HTTPException, HTTPSConnection
@@ -28,6 +29,15 @@ SESSION_KEY = "itch_login"
 def start(request):
     if not settings.ITCH_CLIENT_ID:
         return redirect(FAILED)
+    jam_id = None
+    if values := request.GET.getlist("jam"):
+        # A canonical positive JavaScript safe integer, never a return URL.
+        if len(values) != 1 or not re.fullmatch(r"[1-9][0-9]{0,15}", values[0]):
+            return redirect(FAILED)
+        jam_id = int(values[0])
+        if jam_id >= 2**53:
+            return redirect(FAILED)
+
     verifier = secrets.token_urlsafe(48)
     digest = hashlib.sha256(verifier.encode("ascii")).digest()
     challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
@@ -37,6 +47,7 @@ def start(request):
         "state": state,
         "verifier": verifier,
         "callback": callback,
+        "jam_id": jam_id,
         "expires": time.time() + 600,
     }
     query = urlencode(
@@ -101,24 +112,29 @@ def _profile(code, attempt):
 @never_cache
 def callback(request):
     attempt = request.session.get(SESSION_KEY)
-    if not settings.ITCH_CLIENT_ID or not attempt:
+    if not attempt:
         return redirect(FAILED)
-    if attempt["expires"] < time.time():
-        del request.session[SESSION_KEY]
-        return redirect(FAILED)
-    if not constant_time_compare(attempt["state"], request.GET.get("state", "")):
+    states = request.GET.getlist("state")
+    if len(states) != 1 or not constant_time_compare(attempt["state"], states[0]):
         return redirect(FAILED)
     # A stale callback from another tab must not cancel the current login.
     del request.session[SESSION_KEY]
-    if request.GET.get("error") == "access_denied":
-        return redirect("/dashboard?error=login_cancelled")
-    if not request.GET.get("code") or request.GET.get("error"):
-        return redirect(FAILED)
+    jam_id = attempt.get("jam_id")
+    dashboard = f"/dashboard/jams/{jam_id}" if jam_id is not None else "/dashboard"
+    failed = f"{dashboard}?error=login_failed"
+    if attempt["expires"] <= time.time():
+        return redirect(failed)
+    codes = request.GET.getlist("code")
+    errors = request.GET.getlist("error")
+    if errors == ["access_denied"] and not codes:
+        return redirect(f"{dashboard}?error=login_cancelled")
+    if not settings.ITCH_CLIENT_ID or errors or len(codes) != 1 or not codes[0]:
+        return redirect(failed)
 
     try:
-        user_id, username = _profile(request.GET["code"], attempt)
+        user_id, username = _profile(codes[0], attempt)
     except OSError, HTTPException, ValueError, TypeError, KeyError:
-        return redirect(FAILED)
+        return redirect(failed)
 
     # Never match a local administrator (or a previous username) by name.
     user, created = User.objects.get_or_create(
@@ -130,9 +146,9 @@ def callback(request):
         },
     )
     if not user.is_active:
-        return redirect(FAILED)
+        return redirect(failed)
     if not created and user.itch_username != username:
         user.itch_username = username
         user.save(update_fields=["itch_username"])
     login(request, user)
-    return redirect("/dashboard")
+    return redirect(dashboard)

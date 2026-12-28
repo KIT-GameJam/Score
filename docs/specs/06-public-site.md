@@ -25,8 +25,11 @@ text, including validation, empty states and errors. Format numbers for
 the selected language. Preserve developer-supplied text, identifiers and
 player names when switching languages.
 
-Use a white page, neutral table headers and simple row dividers. Put jam
-selection first. Align numeric results for comparison and keep player and
+Use a white page, neutral table headers and simple row dividers. The
+directory lists jams and counts. Each jam's leaderboard offers optional
+scoring help and a [registration link](01-registration.md) for that jam.
+Signed-in owners see a link to manage their game instead. Align numeric
+results for comparison and keep player and
 game names recognizable as links. On narrow screens, keep each player's
 progress, personal best and achievements together under the game title.
 Show the unit as players see it, for example metres for distances stored
