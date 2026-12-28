@@ -30,6 +30,30 @@ after a committed result while gameplay is paused. They verify HTTP 429 with
 `Retry-After`. Run an individual test by appending `.GodotTests.test_native`,
 `.GodotTests.test_web` or `.GodotTests.test_csharp` to the test label.
 
+## Unreal Engine desktop check
+
+Use a fresh game with **Points**, **Higher is better**, an achievement
+with ID `first_win` and a disposable development key. Download the header
+from the test deployment. Follow the [C++ setup](README.md#unreal-engine-54)
+in a blank project with a single instance of the test actor.
+
+1. Start the editor with `SCORE_API_KEY` set and no key file. Run the
+   **Save progress** example. Check for `75` in the Output Log. Change
+   the request to `60` and run it again. The log should still show `75`.
+2. Use **Look up a player** for a fresh name. Expect `bPlayedThisGame`
+   and `bHasProgress` to be false. Confirm the name and look it up again.
+   Expect both flags true, `Progress` equal to zero and `bHasHighscore` false.
+3. Use the other examples one at a time. Submit `9007199254740991LL`
+   and check that the first leaderboard entry has that exact value.
+   List achievements and unlock `first_win` twice. On the second call,
+   `bUnlocked` stays true and `bUpdated` is false.
+4. Close the editor and unset the variable. Package a Development build
+   with `Content/Score/score.key` and the `Score` directory included.
+   Run it with `-log` and check that the progress example still works.
+5. Try an invalid key, then the [quota check](#checking-http-429).
+   Expect `invalid_key` and `rate_limited` respectively. Check
+   `Result.RetryAfter` on the second error. Revoke the test key.
+
 ## HTTPS and itch.io release check
 
 Use the standalone [browser fixture](browser/index.html) with a disposable

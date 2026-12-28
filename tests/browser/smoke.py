@@ -203,7 +203,7 @@ def check_integrations(page, api, credential):
     integration = page.locator("app-integration")
     expect(integration.locator("select")).to_have_count(0)
     expect(integration).not_to_contain_text(api)
-    expect(integration.locator("img")).to_have_count(3)
+    expect(integration.locator("img")).to_have_count(4)
     expect(integration.get_by_role("radio", name="Godot")).to_be_checked()
 
     def download(filename, setup, marker):
@@ -233,11 +233,38 @@ def check_integrations(page, api, credential):
     download("Score.cs", "Assets/Resources/score-key.txt", "UnityEngine")
     screenshot(page, "dashboard-unity")
     integration.get_by_role("radio", name="Unity").press("ArrowRight")
+    unreal = integration.get_by_role("radio", name="Unreal")
+    expect(unreal).to_be_checked()
+    download("JamScore.h", "Content/Score/score.key", "struct FJamScore")
+    expect(integration.locator("dl")).to_contain_text("Not supported")
+    integration.locator("summary").press("Enter")
+    expect(integration.locator("details")).to_contain_text(
+        "Additional Non-Asset Directories to Package"
+    )
+    screenshot(page, "dashboard-unreal")
+    page.set_viewport_size({"width": 320, "height": 720})
+    page.get_by_role("button", name="Deutsch").click()
+    expect(integration.locator("dl")).to_contain_text("Web-Export")
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    screenshot(page, "dashboard-unreal-de")
+    page.get_by_role("button", name="English").click()
+    page.set_viewport_size({"width": 1280, "height": 900})
+    dashboard = page.url
+    integration.get_by_role("link", name="API documentation").click()
+    expect(page.locator(".languages [aria-current]")).to_have_text("Unreal C++")
+    expect(page.locator(".start")).to_contain_text("PrivateDependencyModuleNames")
+    expect(page.locator(".source pre")).to_contain_text(
+        'FJamScore::Progress(TEXT("Alex"), 75'
+    )
+    screenshot(page, "docs-unreal")
+    page.locator("app-api-reference a.back").click()
+    expect(page).to_have_url(dashboard)
+    expect(unreal).to_be_checked()
+    unreal.press("ArrowRight")
     expect(integration.get_by_role("radio", name="Python")).to_be_checked()
     download("score.py", "SCORE_API_KEY", "import asyncio")
     expect(integration.locator("dl")).to_contain_text("Not supported")
     screenshot(page, "dashboard-python")
-    dashboard = page.url
     integration.get_by_role("link", name="API documentation").click()
     expect(page.get_by_role("heading", name="Game API")).to_be_visible()
     expect(page.locator("#api-base")).to_have_text(api + "/v1")
@@ -277,6 +304,7 @@ def check_integrations(page, api, credential):
         ("Godot GDScript", "await Score.progress("),
         ("Godot C#", "await Score.Progress("),
         ("Unity C#", "StartCoroutine(Score.Progress("),
+        ("Unreal C++", "FJamScore::Progress("),
         ("cURL", "curl -sS"),
     ):
         page.get_by_role("link", name=label, exact=True).click()

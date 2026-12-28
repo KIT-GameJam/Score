@@ -3,7 +3,7 @@
 [Specifications](README.md) · [Participation](02-players.md) · [Scoring](03-scoring.md)
 
 Open **API documentation** in your game's dashboard for the API address
-and examples in cURL, Godot GDScript, Godot C#, Unity C# and Python.
+and examples in cURL, Godot GDScript, Godot C#, Unity C#, Unreal C++ and Python.
 The same page is public at `/docs/api` in English and German. It never
 asks for a key. See the [integration guide](../../integrations/README.md)
 to add a client to your game.

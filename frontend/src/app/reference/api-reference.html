@@ -91,6 +91,10 @@
           @if (client) {
             <ol>
               <li><app-inline-code [text]="t.install[client]" /></li>
+              @if (client === 'unreal-cpp') {
+                <li><app-inline-code [text]="t.unrealModules" /></li>
+                <li><app-inline-code [text]="t.unrealInclude" /></li>
+              }
               <li>
                 <app-inline-code
                   [text]="client === 'python' ? t.env : t.saveKey(clients[client].key)"
@@ -130,11 +134,11 @@
               <h3>{{ info.builds }}</h3>
               @if (client === 'godot-csharp') {
                 <p>{{ t.godotWeb }}</p>
+              } @else if (client === 'unreal-cpp') {
+                <p>{{ t.unrealWeb }}</p>
               }
               <p>
-                <app-inline-code
-                  [text]="client === 'unity-csharp' ? info.unityExport : info.godotExport"
-                />
+                <app-inline-code [text]="info[clients[client].packaging]" />
               </p>
               <p><app-inline-code [text]="info.override" /></p>
             </section>

@@ -29,6 +29,10 @@ class DownloadTests(SimpleTestCase):
                     self.assertIn("res://score.key", header)
                 if target == "unity-csharp":
                     self.assertIn("Assets/Resources/score-key.txt", header)
+                if target == "unreal-cpp":
+                    self.assertIn("Content/Score/score.key", header)
+                    self.assertIn("PrivateDependencyModuleNames", header)
+                    self.assertIn("Additional Non-Asset Directories to Package", header)
                 self.assertIn("Web", header)
                 if target in {"godot-gdscript", "unity-csharp"}:
                     self.assertIn("HTTPS", header)

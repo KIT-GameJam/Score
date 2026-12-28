@@ -1,5 +1,6 @@
 :host {
   display: grid;
+  container-type: inline-size;
   gap: 0.8rem;
   grid-template-columns: minmax(0, 1fr);
 }
@@ -95,5 +96,13 @@ summary:hover {
   }
   .languages {
     gap: 0.55rem;
+  }
+}
+@container (max-width: 21.5rem) {
+  .platforms label {
+    flex-direction: column;
+    flex: 1;
+    gap: 0.25rem;
+    padding-inline: 0;
   }
 }

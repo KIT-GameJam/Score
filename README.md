@@ -7,7 +7,7 @@ achievements without registering. Developers sign in with itch.io.
 Organizers create jams and moderate results in Django admin.
 
 To add scores to a game, follow the
-[Godot, Unity or Python guide](integrations/README.md).
+[Godot, Unity, Unreal or Python guide](integrations/README.md).
 The dashboard provides a single file for each engine and a game key.
 For other engines, see the [HTTP API](docs/specs/04-game-api.md).
 
@@ -72,7 +72,7 @@ to enable itch.io sign-in for developers.
 ### Try the API
 
 Open the [API reference](http://localhost:4200/docs/api) and choose cURL,
-Godot, Unity or Python to send a test result. Each endpoint shows the
+Godot, Unity, Unreal or Python to send a test result. Each endpoint shows the
 request and the JSON you should get back.
 
 With a development key from the dashboard, skip to step 3. For backend-only

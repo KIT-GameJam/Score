@@ -110,10 +110,10 @@ or verify gameplay.
 
 The dashboard should generate a single file that developers can drop into
 their project. They choose the engine and language. The initial targets are
-Godot (GDScript or C#), Unity (C#) and Python. The file should read the game
-key from `.env` or the engine's configuration mechanism so developers can
-keep credentials out of the generated source. A comment in the file should
-show how to check for previous play before confirming a name.
+Godot (GDScript or C#), Unity (C#), Unreal Engine (C++) and Python.
+The file should read the game key from `.env` or the engine's configuration
+so developers can keep credentials out of the generated source. A comment
+in the file should show how to check for previous play before confirming a name.
 
 ## Public website
 

@@ -6,9 +6,10 @@ import { LanguageService } from '../language';
 import { OwnerGame } from '../models';
 
 const platforms = [
-  { id: 'godot', label: 'Godot', icon: 'godotengine' },
-  { id: 'unity', label: 'Unity', icon: 'unity' },
-  { id: 'python', label: 'Python', icon: 'python' },
+  { id: 'godot', label: 'Godot', icon: 'godotengine', target: 'godot-gdscript' },
+  { id: 'unity', label: 'Unity', icon: 'unity', target: 'unity-csharp' },
+  { id: 'unreal', label: 'Unreal', icon: 'unrealengine', target: 'unreal-cpp' },
+  { id: 'python', label: 'Python', icon: 'python', target: 'python' },
 ] as const;
 
 @Component({
@@ -24,22 +25,16 @@ export class Integration {
   protected readonly t = this.i18n.t;
   protected readonly copy = computed(() => setupCopy[this.i18n.language()]);
   protected readonly platforms = platforms;
+  protected readonly clients = clients;
   private readonly fromDocs = (inject(Location).getState() as { client?: unknown } | null)?.client;
-  protected readonly engine = signal<(typeof platforms)[number]['id']>(
-    this.fromDocs === 'unity-csharp' ? 'unity' : this.fromDocs === 'python' ? 'python' : 'godot',
+  protected readonly platform = signal(
+    platforms.find((entry) => entry.target === this.fromDocs) ?? platforms[0],
   );
   protected readonly godot = signal<'godot-gdscript' | 'godot-csharp'>(
     this.fromDocs === 'godot-csharp' ? 'godot-csharp' : 'godot-gdscript',
   );
-  protected readonly target = computed(() => {
-    switch (this.engine()) {
-      case 'godot':
-        return this.godot();
-      case 'unity':
-        return 'unity-csharp';
-      case 'python':
-        return 'python';
-    }
-  });
+  protected readonly target = computed(() =>
+    this.platform().id === 'godot' ? this.godot() : this.platform().target,
+  );
   protected readonly client = computed(() => clients[this.target()]);
 }

@@ -56,7 +56,8 @@ dependency notices to `dist/score/3rdpartylicenses.txt`. The
 including the Space Grotesk font, are served locally.
 
 The [Godot](https://github.com/simple-icons/simple-icons/blob/develop/icons/godotengine.svg),
-[Unity](https://github.com/simple-icons/simple-icons/blob/develop/icons/unity.svg)
+[Unity](https://github.com/simple-icons/simple-icons/blob/develop/icons/unity.svg),
+[Unreal Engine](https://github.com/simple-icons/simple-icons/blob/develop/icons/unrealengine.svg)
 and [Python](https://github.com/simple-icons/simple-icons/blob/develop/icons/python.svg)
 SVGs in `public/icons` use paths from
 [Simple Icons](https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md)
