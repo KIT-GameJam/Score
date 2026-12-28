@@ -34,8 +34,13 @@ export const clients = {
 export type Client = keyof typeof clients;
 
 export function usesLocalApi(base?: string): boolean {
-  const host = base && URL.parse(base)?.hostname;
-  return !!host && (host === 'localhost' || host.endsWith('.localhost') || host === '127.0.0.1');
+  if (!base) return false;
+  try {
+    const host = new URL(base).hostname;
+    return host === 'localhost' || host.endsWith('.localhost') || host === '127.0.0.1';
+  } catch {
+    return false;
+  }
 }
 
 const en = {
