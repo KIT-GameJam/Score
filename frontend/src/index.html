@@ -16,6 +16,11 @@
       } catch {
         // Storage is optional.
       }
+      // Match the browser toolbar to the page while Angular loads.
+      const choice = document.documentElement.dataset.theme;
+      if (choice === 'dark' || (!choice && matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.querySelector('meta[name="theme-color"]').content = '#19191d';
+      }
     </script>
   </head>
   <body>

@@ -138,6 +138,20 @@ def check_night_mode(page):
     expect(toggle).to_have_attribute("aria-pressed", "true")
     expect(root).to_have_css("color-scheme", "dark")
 
+    # A saved choice also applies to the page and toolbar before Angular loads.
+    shell = page.context.new_page()
+    shell.route("**/*.js", lambda route: route.abort())
+    shell.goto(page.url)
+    expect(shell.locator("app-root")).to_be_empty()
+    expect(shell.locator("html")).to_have_css("color-scheme", "dark")
+    background = shell.locator("html").evaluate(
+        "root => getComputedStyle(root).getPropertyValue('--page').trim()"
+    )
+    expect(shell.locator('meta[name="theme-color"]')).to_have_attribute(
+        "content", background
+    )
+    shell.close()
+
 
 def check_test_reset(page, api, credential):
     headers = {"X-API-Key": credential}
