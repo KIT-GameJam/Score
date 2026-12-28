@@ -116,7 +116,7 @@
       <p><app-inline-code [text]="info.override" /></p>
     </details>
   }
-  @if (apiBase()?.startsWith('http://')) {
+  @if (local()) {
     <p class="muted">{{ info.local }}</p>
   }
 </div>

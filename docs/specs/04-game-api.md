@@ -24,10 +24,11 @@ read -rsp 'Development key: ' SCORE_API_KEY
 ```
 
 ```bash
-curl -sS -H "X-API-Key: $SCORE_API_KEY" \
+curl -sS -H @- \
   -H 'Content-Type: application/json' \
   -d '{"name":"Alex","progress":75}' \
-  "$SCORE_API/progress"
+  "$SCORE_API/progress" \
+  <<< "X-API-Key: $SCORE_API_KEY"
 ```
 
 For a new player the server returns HTTP 200 and saves 75 points.

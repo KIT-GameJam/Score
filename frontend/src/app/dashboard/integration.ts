@@ -1,7 +1,7 @@
 import { Location } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { clients, InlineCode, setupCopy } from '../client-setup';
+import { clients, InlineCode, setupCopy, usesLocalApi } from '../client-setup';
 import { LanguageService } from '../language';
 import { OwnerGame } from '../models';
 
@@ -21,6 +21,7 @@ const platforms = [
 export class Integration {
   readonly game = input.required<OwnerGame>();
   readonly apiBase = input<string>();
+  protected readonly local = computed(() => usesLocalApi(this.apiBase()));
   private readonly i18n = inject(LanguageService);
   protected readonly t = this.i18n.t;
   protected readonly copy = computed(() => setupCopy[this.i18n.language()]);

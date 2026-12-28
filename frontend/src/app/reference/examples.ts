@@ -73,22 +73,25 @@ public class ScoreTest : MonoBehaviour
   python: `import asyncio
 import score
 
-try:
-    result = asyncio.run(
-        score.progress("Alex", 75),
+async def main():
+    result = await score.progress(
+        "Alex", 75
     )
     print(result["progress"])
+
+try:
+    asyncio.run(main())
 except score.ScoreError as error:
     print(error.code)`,
 };
 
 export function curl(endpoint: Endpoint, origin: string): string {
-  const request = ['curl -sS', '-H "X-API-Key: $SCORE_API_KEY"'];
+  const request = ['curl -sS', '-H @-'];
   if (endpoint.method === 'POST') {
     request.push("-H 'Content-Type: application/json'", `-d '${JSON.stringify(endpoint.input)}'`);
   }
   const query = endpoint.method === 'GET' ? endpoint.input : '';
-  request.push(`'${origin}${endpoint.path}${query}'`);
+  request.push(`'${origin}${endpoint.path}${query}'`, '<<< "X-API-Key: $SCORE_API_KEY"');
   return request.join(' \\\n  ');
 }
 

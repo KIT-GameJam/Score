@@ -93,7 +93,8 @@ describe('Game API reference', () => {
       expect(page.querySelector('.request-url span')!.textContent).toBe(`${url}/${path}`);
       const command = page.querySelector('.call pre')!.textContent!;
       expect(command).toContain(`'${url}/${path}'`);
-      expect(command).toContain('X-API-Key: $SCORE_API_KEY');
+      expect(command).toContain('-H @-');
+      expect(command).toContain('<<< "X-API-Key: $SCORE_API_KEY"');
       expect(command.includes('Content-Type: application/json')).toBe(method === 'POST');
       const examples = [...page.querySelectorAll('.examples pre code')];
       expect(examples).toHaveLength(method === 'POST' ? 2 : 1);
@@ -222,7 +223,7 @@ describe('Game API reference', () => {
     }
   });
 
-  it('uses the cURL setup for unknown links and only warns on local HTTP downloads', async () => {
+  it('uses the cURL setup for unknown links and warns on local downloads', async () => {
     await loadSession('http://api.localhost:8000/v1');
     await visit('/docs/api?client=unknown#unrelated');
     expect(page.querySelector('.source pre')!.textContent).toContain('curl -sS');
@@ -235,6 +236,17 @@ describe('Game API reference', () => {
     fixture.detectChanges();
     expect(setup.textContent).toContain('SCORE_API_KEY Vorrang');
     expect(setup.textContent).toContain('localhost');
+  });
+
+  it.each([
+    ['https://api.localhost:8443/v1', true],
+    ['https://127.0.0.1:8443/v1', true],
+    ['https://api.localhost.example.org/v1', false],
+    ['https://api.example.org/v1', false],
+  ])('checks the API host for local downloads from %s', async (base, local) => {
+    await loadSession(base);
+    await visit('/docs/api?client=unreal-cpp');
+    expect(page.querySelector('.start')?.textContent?.includes('uses localhost')).toBe(local);
   });
 
   it('copies just the displayed code and handles unavailable clipboard access', async () => {
