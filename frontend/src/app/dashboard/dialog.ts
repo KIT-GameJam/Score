@@ -7,22 +7,27 @@ export type DialogResult = true | ResetScope;
 
 export type DialogData = {
   game: string;
-  environment: Environment;
   title: string;
-  details: string;
 } & (
-  | { kind: 'key'; key: string }
-  | { kind: 'confirm'; confirm: string }
-  | { kind: 'reset'; environment: 'development'; confirm: string }
+  | { kind: 'key'; environment: Environment; details: string; key: string }
+  | { kind: 'confirm'; environment: Environment; details: string; confirm: string }
+  | { kind: 'reset'; confirm: string }
 );
 
 @Component({
   imports: [MatDialogModule],
   template: `
     <div class="stack pad">
-      <h2 id="action-title">{{ data.title }}</h2>
-      <strong id="action-target">{{ data.game }} · {{ t()[data.environment] }}</strong>
-      <p id="action-note">{{ data.details }}</p>
+      @if (data.kind === 'reset') {
+        <div class="stack tight">
+          <h2 id="action-title">{{ data.title }}</h2>
+          <small id="action-target">{{ data.game }}</small>
+        </div>
+      } @else {
+        <h2 id="action-title">{{ data.title }}</h2>
+        <strong id="action-target">{{ data.game }} · {{ t()[data.environment] }}</strong>
+        <p id="action-note">{{ data.details }}</p>
+      }
       @if (data.kind === 'key') {
         <code>{{ data.key }}</code>
         @if (result() === 'failed') {
@@ -36,7 +41,7 @@ export type DialogData = {
         </div>
       } @else {
         @if (data.kind === 'reset') {
-          <div class="stack" role="radiogroup" aria-labelledby="action-title">
+          <div class="stack tight" role="radiogroup" aria-labelledby="action-title">
             @for (option of scopes; track option) {
               <label>
                 <input
@@ -45,21 +50,17 @@ export type DialogData = {
                   [value]="option"
                   [checked]="scope() === option"
                   (change)="scope.set(option)"
-                  [attr.aria-labelledby]="'label-' + option"
-                  [attr.aria-describedby]="'help-' + option"
+                  [attr.aria-describedby]="
+                    option === 'full' && scope() === 'full' ? 'full-note' : null
+                  "
                 />
-                <span>
-                  <span [id]="'label-' + option">{{
-                    option === 'full' ? t().full : t().highscoreOnly
-                  }}</span>
-                  <small [id]="'help-' + option">{{
-                    option === 'full' ? t().clearFull : t().clearBoard
-                  }}</small>
-                </span>
+                {{ option === 'full' ? t().full : t().highscoreOnly }}
               </label>
             }
+            @if (scope() === 'full') {
+              <small id="full-note" role="status">{{ t().clearFull }}</small>
+            }
           </div>
-          <small id="reset-undo">{{ t().resetUndo }}</small>
         }
         <div class="row actions">
           <button type="button" class="button" mat-dialog-close>{{ t().cancel }}</button>
@@ -85,11 +86,11 @@ export type DialogData = {
       display: flex;
       gap: 0.6rem;
       align-items: start;
+      padding-block: 0.25rem;
       cursor: pointer;
     }
-    label small {
-      display: block;
-      margin-top: 0.15rem;
+    #full-note {
+      padding-inline-start: 1.6rem;
       text-wrap: pretty;
     }
     input {

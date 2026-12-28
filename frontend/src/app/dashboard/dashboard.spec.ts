@@ -292,13 +292,20 @@ describe('owner dashboard', () => {
     reset.click();
     await component.whenStable();
     const prompt = document.querySelector<HTMLElement>('[role=dialog]')!;
-    expect(prompt.textContent).toContain('production results stay unchanged');
-    expect(prompt.textContent).toContain('Players count as new');
-    expect(prompt.textContent).toContain('Keep progress and unlocks');
-    expect(prompt.getAttribute('aria-describedby')).toBe('action-target action-note reset-undo');
-    expect(prompt.querySelector('#action-target')?.textContent).toContain(
-      'Race · Spring · Development',
+    expect(prompt.getAttribute('aria-describedby')).toBe('action-target');
+    expect(prompt.querySelector('#action-target')?.textContent).toBe('Race · Spring');
+    expect(prompt.querySelector('p, [role=status]')).toBeNull();
+    expect([...prompt.querySelectorAll('label')].map((label) => label.textContent?.trim())).toEqual(
+      ['High scores only', 'All test results'],
     );
+    prompt.querySelector<HTMLInputElement>('[value=full]')!.click();
+    await component.whenStable();
+    expect(prompt.querySelector('[role=status]')?.textContent).toContain(
+      'progress, unlocks and participation',
+    );
+    prompt.querySelector<HTMLInputElement>('[value=highscore]')!.click();
+    await component.whenStable();
+    expect(prompt.querySelector('[role=status]')).toBeNull();
     prompt.querySelector<HTMLInputElement>('[value=full]')!.click();
     await component.whenStable();
     prompt.querySelector<HTMLButtonElement>('[mat-dialog-close]')!.click();

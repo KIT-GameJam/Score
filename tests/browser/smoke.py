@@ -161,8 +161,10 @@ def check_test_reset(page, api, credential):
     high_scores = dialog.get_by_role("radio", name="Nur Rekorde")
     expect(high_scores).to_be_checked()
     expect(high_scores).to_be_focused()
+    expect(dialog.get_by_role("status")).to_have_count(0)
     page.keyboard.press("ArrowDown")
     expect(dialog.get_by_role("radio", name="Alle Testergebnisse")).to_be_checked()
+    expect(dialog.get_by_role("status")).to_contain_text("Fortschritt")
     assert dialog.evaluate("d => d.scrollWidth <= d.clientWidth")
     screenshot(page, "reset-de", full_page=False)
     page.keyboard.press("Escape")
@@ -172,8 +174,9 @@ def check_test_reset(page, api, credential):
     page.set_viewport_size({"width": 1280, "height": 900})
     page.get_by_role("button", name="English").click()
     reset.click()
-    expect(dialog).to_contain_text("Skyline · Winter Jam · Development")
-    expect(dialog).to_contain_text("production results stay unchanged")
+    expect(dialog).to_have_accessible_name("Reset test results")
+    expect(dialog).to_have_accessible_description("Skyline · Winter Jam")
+    expect(dialog.get_by_role("status")).to_have_count(0)
     expect(dialog.get_by_role("radio", name="High scores only")).to_be_checked()
     screenshot(page, "reset", full_page=False)
     confirm = dialog.get_by_role("button", name="Reset", exact=True)
@@ -186,6 +189,10 @@ def check_test_reset(page, api, credential):
     expect(page.locator('select[name="direction"]')).to_be_enabled()
     reset.click()
     dialog.get_by_role("radio", name="All test results").check()
+    expect(dialog.get_by_role("status")).to_contain_text(
+        "progress, unlocks and participation"
+    )
+    screenshot(page, "reset-full", full_page=False)
     with page.expect_response("**/reset") as response:
         confirm.click()
     assert response.value.ok

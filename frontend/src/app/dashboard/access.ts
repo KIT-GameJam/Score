@@ -98,9 +98,7 @@ export class Access {
       {
         kind: 'reset',
         game: this.gameLabel(),
-        environment: 'development',
         title: t.devReset,
-        details: t.resetTip,
         confirm: t.reset,
       },
       (scope) => {
@@ -115,10 +113,7 @@ export class Access {
     const ref = this.dialog.open<ActionDialog, DialogData, DialogResult>(ActionDialog, {
       data,
       ariaLabelledBy: 'action-title',
-      ariaDescribedBy:
-        data.kind === 'reset'
-          ? 'action-target action-note reset-undo'
-          : 'action-target action-note',
+      ariaDescribedBy: data.kind === 'reset' ? 'action-target' : 'action-target action-note',
       width: '28rem',
       maxWidth: 'calc(100vw - 2rem)',
       enterAnimationDuration: 0,

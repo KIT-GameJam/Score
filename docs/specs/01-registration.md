@@ -32,8 +32,9 @@ Keep the selected jam visible even when two games have the same title.
 Open the achievement form on demand, keep the draft after a validation
 error and return focus to the initiating button after saving or cancelling.
 Place **Reset test results** beside the development key, even when the key
-is inactive. Open a dialog naming the game, jam and environment. Explain
-both options and default to **High scores only** each time. Apply the
+is inactive. The dialog title identifies test results. Show the game,
+jam and two choices. Default to **High scores only** each time. Show
+what else is cleared when **All test results** is selected. Apply the
 selected reset only on confirmation. Clearing personal bests keeps
 progress, unlocks and participation. A full reset also clears these so
 players count as new to this game. Both preserve the game configuration,
