@@ -44,6 +44,13 @@ input {
   height: 1px;
   clip-path: inset(50%);
 }
+.platforms img {
+  filter: var(--icon-filter, none);
+}
+.platforms img[src$='/unity.svg'],
+.platforms img[src$='/unrealengine.svg'] {
+  filter: var(--mono-filter, none);
+}
 .download {
   gap: 0.65rem;
   font-size: 0.94rem;

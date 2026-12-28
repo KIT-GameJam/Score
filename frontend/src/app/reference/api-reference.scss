@@ -41,7 +41,7 @@ header {
 #api-topics div a {
   display: block;
   position: relative;
-  color: #47474a;
+  color: var(--subheading);
   text-decoration: none;
   padding: 0.38rem 0;
   line-height: 1.42;
@@ -116,7 +116,7 @@ ol li::marker {
   font-size: 0.9rem;
 }
 .output code {
-  color: #245397;
+  color: var(--number);
   font-weight: 600;
 }
 .output a {

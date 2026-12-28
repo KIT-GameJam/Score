@@ -17,22 +17,53 @@
         t().dashboard
       }}</a>
     </nav>
-    <div class="languages" role="group" [attr.aria-label]="t().language">
+    <div class="preferences">
+      <div class="languages" role="group" [attr.aria-label]="t().language">
+        <button
+          lang="en"
+          aria-label="English"
+          [attr.aria-pressed]="i18n.language() === 'en'"
+          (click)="i18n.set('en')"
+        >
+          EN
+        </button>
+        <button
+          lang="de"
+          aria-label="Deutsch"
+          [attr.aria-pressed]="i18n.language() === 'de'"
+          (click)="i18n.set('de')"
+        >
+          DE
+        </button>
+      </div>
       <button
-        lang="en"
-        aria-label="English"
-        [attr.aria-pressed]="i18n.language() === 'en'"
-        (click)="i18n.set('en')"
+        type="button"
+        class="theme"
+        [attr.aria-label]="t().nightMode"
+        [attr.aria-pressed]="dark()"
+        [title]="dark() ? t().switchToLight : t().switchToDark"
+        (click)="toggleTheme()"
       >
-        EN
-      </button>
-      <button
-        lang="de"
-        aria-label="Deutsch"
-        [attr.aria-pressed]="i18n.language() === 'de'"
-        (click)="i18n.set('de')"
-      >
-        DE
+        <svg
+          aria-hidden="true"
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linejoin="round"
+          stroke-linecap="round"
+        >
+          @if (dark()) {
+            <circle cx="12" cy="12" r="4.25" />
+            <path
+              d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
+            />
+          } @else {
+            <path d="M20.7 14.1A9 9 0 0 1 9.9 3.3a9 9 0 1 0 10.8 10.8Z" />
+          }
+        </svg>
       </button>
     </div>
   </div>

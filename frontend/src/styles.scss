@@ -11,26 +11,77 @@
   );
   @include mat.dialog-overrides(
     (
-      container-color: #fff,
+      container-color: var(--surface),
       container-shape: 8px,
     )
   );
 
+  color-scheme: light;
+  --page: #fff;
+  --surface: #fff;
   --ink: #242424;
+  --subheading: #49494c;
   --muted: #606065;
   --rule: #e2e2e2;
+  --divider: #c5c5c5;
+  --control: #909095;
   --wash: #f5f5f5;
+  --row-hover: #f9f9f9;
   --red: #bd293d;
   --accent: #f35260;
+  --primary: #bd293d;
+  --primary-hover: #a12034;
   --focus: #1460b5;
+  --success: #08684d;
+  --success-bg: #e8f7f1;
+  --problem-bg: #fff3f4;
+  --code-bg: #f5f6f7;
+  --keyword: #a3213e;
+  --string: #176345;
+  --number: #2756a9;
   --heading: 'Space Grotesk Variable', system-ui, sans-serif;
   font:
     400 100%/1.5 system-ui,
     sans-serif;
   color: var(--ink);
-  background: #fff;
+  background: var(--page);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
+}
+@mixin night {
+  color-scheme: dark;
+  --page: #19191d;
+  --surface: #242429;
+  --ink: #f2f2f4;
+  --subheading: #d7d7de;
+  --muted: #b6b6c0;
+  --rule: #3b3b43;
+  --divider: #55555f;
+  --control: #797983;
+  --wash: #2b2b32;
+  --row-hover: #222228;
+  --red: #ff8491;
+  --accent: #ff6576;
+  --primary: #cc344b;
+  --primary-hover: #d43850;
+  --focus: #80bcff;
+  --success: #87e3bc;
+  --success-bg: #16352c;
+  --problem-bg: #412329;
+  --code-bg: #24242b;
+  --keyword: #ff91a1;
+  --string: #8ed8ac;
+  --number: #9ac3ff;
+  --icon-filter: brightness(1.38);
+  --mono-filter: invert(1);
+}
+:root[data-theme='dark'] {
+  @include night;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    @include night;
+  }
 }
 *,
 *::before,
@@ -98,7 +149,7 @@ textarea,
 select {
   display: block;
   padding: 0.43rem 0.62rem;
-  border: 1px solid #939398;
+  border: 1px solid var(--control);
   border-radius: 3px;
   width: 100%;
   font-size: 1rem;
@@ -108,7 +159,11 @@ select {
 input,
 textarea,
 select:enabled {
-  background: white;
+  background: var(--surface);
+}
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
 }
 textarea {
   resize: vertical;
@@ -184,10 +239,10 @@ code {
   font-size: 0.94rem;
   line-height: 1.4;
   font-weight: 600;
-  border: 1px solid #909095;
+  border: 1px solid var(--control);
   border-radius: 4px;
   color: var(--ink);
-  background: white;
+  background: var(--surface);
   text-decoration: none;
   &:enabled:hover,
   &[href]:hover {
@@ -195,19 +250,19 @@ code {
     border-color: var(--ink);
   }
   &.primary {
-    background: var(--red);
-    border-color: var(--red);
+    background: var(--primary);
+    border-color: var(--primary);
     color: white;
     &:enabled:hover,
     &[href]:hover {
-      background: #a12034;
+      background: var(--primary-hover);
     }
   }
   &.danger {
     color: var(--red);
     border-color: currentColor;
     &:enabled:hover {
-      background: #fff3f4;
+      background: var(--problem-bg);
     }
   }
   &.small {
@@ -245,12 +300,12 @@ code {
 .notice {
   font-size: 0.94rem;
   padding: 0.55rem 0.8rem;
-  color: #08684d;
-  background: #e8f7f1;
+  color: var(--success);
+  background: var(--success-bg);
 }
 .problem {
   color: var(--red);
-  background: #fff3f4;
+  background: var(--problem-bg);
 }
 .empty {
   padding-block: 1rem;
@@ -307,7 +362,7 @@ td {
 thead th {
   font-size: 0.875rem;
   font-weight: 600;
-  color: #49494c;
+  color: var(--subheading);
   background: var(--wash);
   padding-block: 0.5rem;
 }
@@ -316,7 +371,7 @@ tbody th {
 }
 tbody tr:hover,
 tbody tr:focus-within {
-  background: #f9f9f9;
+  background: var(--row-hover);
 }
 .directory {
   th:not(:first-child),
