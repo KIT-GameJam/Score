@@ -1,54 +1,48 @@
-import { Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LanguageService } from '../language';
-import { Environment, OwnerGame } from '../models';
+import { Environment, KeyAction, OwnerGame } from '../models';
 import { DashboardStore } from './store';
 import { Notice } from './notice';
-import { ActionDialog, DialogData } from './dialog';
+import { ActionDialog, DialogData, DialogResult } from './dialog';
+import { Integration } from './integration';
 
 @Component({
   selector: 'app-access',
-  imports: [Notice],
+  imports: [Notice, Integration],
   templateUrl: './access.html',
   styles: `
-    .list li {
-      padding-block: 0.8rem;
-    }
-    .list li:last-child {
-      padding-bottom: 0;
-    }
     .key {
       display: grid;
-      gap: 0.5rem;
+      gap: 0.35rem;
+      padding-block: 0.7rem;
     }
-    .key code {
-      white-space: nowrap;
+    .key:first-child {
+      padding-top: 0;
     }
-    .scope {
-      display: flex;
-      align-items: start;
-      gap: 0.6rem;
-      font-size: 0.94rem;
-      font-weight: 550;
-      cursor: pointer;
+    .key:last-child {
+      padding-bottom: 0;
     }
-    .scope input {
-      width: 1rem;
-      height: 1rem;
-      flex: none;
-      margin: 0.2rem 0 0;
-      accent-color: var(--red);
+    .key .row {
+      gap: 0.35rem 0.5rem;
+    }
+    .key-heading {
+      flex-wrap: nowrap;
+    }
+    .key-heading h3 {
+      flex-shrink: 0;
+    }
+    .reset[aria-disabled='true'] {
+      cursor: default;
+      opacity: 0.65;
     }
   `,
 })
 export class Access {
   readonly game = input.required<OwnerGame>();
-  readonly apiBaseUrl = input.required<string>();
   protected readonly t = inject(LanguageService).t;
   protected readonly store = inject(DashboardStore);
-  protected readonly target = signal('godot-gdscript');
-  protected readonly scope = signal<'full' | 'highscore'>('highscore');
   private readonly gameLabel = computed(() => this.game().title + ' · ' + this.game().jam.name);
   private readonly dialog = inject(MatDialog);
   private readonly destroyRef = inject(DestroyRef);
@@ -59,15 +53,12 @@ export class Access {
     }),
   );
 
-  protected manageKey(
-    environment: Environment,
-    action: 'rotate' | 'revoke',
-    active: boolean,
-  ): void {
+  protected manageKey(environment: Environment, action: KeyAction): void {
     const t = this.t();
     const update = () =>
       this.store.key(environment, action, (key) =>
         this.open({
+          kind: 'key',
           game: this.gameLabel(),
           environment,
           key,
@@ -75,42 +66,50 @@ export class Access {
           details: t.keyWarning,
         }),
       );
-    if (!active) {
+    if (action === 'create') {
       update();
       return;
     }
     const label = action === 'rotate' ? t.rotate : t.revoke;
     this.open(
       {
+        kind: 'confirm',
         game: this.gameLabel(),
         environment,
         title: label,
         details: t.invalidate,
         confirm: label,
       },
-      update,
+      (result) => {
+        if (result === true) update();
+      },
     );
   }
 
-  protected reset(scope: 'full' | 'highscore'): void {
+  protected reset(): void {
+    // Keep focus on the trigger when the dialog closes while the request runs.
+    if (this.store.busy()) return;
     const t = this.t();
     this.open(
       {
+        kind: 'reset',
         game: this.gameLabel(),
-        environment: 'development',
-        title: scope === 'full' ? t.full : t.highscoreOnly,
-        details: scope === 'full' ? t.clearFull : t.clearBoard,
+        title: t.devReset,
         confirm: t.reset,
       },
-      () => this.store.change('reset', { environment: 'development', scope }),
+      (scope) => {
+        if (scope === 'highscore' || scope === 'full') {
+          this.store.change('reset', { environment: 'development', scope });
+        }
+      },
     );
   }
 
-  private open(data: DialogData, confirmed?: () => void): void {
-    const ref = this.dialog.open<ActionDialog, DialogData, boolean>(ActionDialog, {
+  private open(data: DialogData, onClose?: (result?: DialogResult) => void): void {
+    const ref = this.dialog.open<ActionDialog, DialogData, DialogResult>(ActionDialog, {
       data,
       ariaLabelledBy: 'action-title',
-      ariaDescribedBy: 'action-note',
+      ariaDescribedBy: data.kind === 'reset' ? 'action-target' : 'action-target action-note',
       width: '28rem',
       maxWidth: 'calc(100vw - 2rem)',
       enterAnimationDuration: 0,
@@ -120,9 +119,9 @@ export class Access {
     ref
       .afterClosed()
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((ok) => {
+      .subscribe((result) => {
         unregister();
-        if (ok === true) confirmed?.();
+        onClose?.(result);
       });
   }
 }

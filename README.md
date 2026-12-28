@@ -62,12 +62,17 @@ the [frontend guide](frontend/README.md) for type checks and tests.
 
 To try the full dashboard locally, run `python manage.py createsuperuser`
 in the Python environment, sign in at [admin](http://localhost:4200/admin/),
-add a jam and open the [dashboard](http://localhost:4200/dashboard). Register
-a game and generate its development key. This uses a real Django session.
+add a jam and open it in the [jam directory](http://localhost:4200/).
+Select **Register a game**, enter the game title and create a development
+key. Return to the game from its jam or the [dashboard](http://localhost:4200/dashboard).
+This uses a real Django session.
 Set `ITCH_CLIENT_ID` as described in the [deployment guide](docs/deployment.md)
 to enable itch.io sign-in for developers.
 
 ### Try the API
+
+The [API reference](http://localhost:4200/docs/api) shows the configured
+base URL and examples for every game endpoint.
 
 With a development key from the dashboard, skip to step 3. For backend-only
 development you can also create the registration and key through Django.

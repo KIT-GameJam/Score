@@ -1,0 +1,90 @@
+@let t = text();
+@let common = i18n.t();
+@let lang = i18n.language();
+<div class="page-header">
+  <a class="back" [routerLink]="dashboardUrl">← {{ common.dashboard }}</a>
+  <h1>{{ t.title }}</h1>
+  <div class="row" role="status">
+    <strong>{{ t.base }}</strong>
+    @if (base.isLoading()) {
+      <span class="muted">{{ common.loading }}</span>
+    } @else if (base.hasValue() && base.value()) {
+      <code id="api-base">{{ base.value() }}</code>
+    } @else {
+      <span>{{ t.unavailable }}</span>
+      <button class="text-action" type="button" (click)="base.reload()">{{ common.retry }}</button>
+    }
+  </div>
+  <dl>
+    <dt><code>X-API-Key</code></dt>
+    <dd>{{ t.key }}</dd>
+    <dt><code>Content-Type: application/json</code></dt>
+    <dd>{{ t.json }}</dd>
+    <dt><code>name</code></dt>
+    <dd>{{ t.name }}</dd>
+  </dl>
+</div>
+
+<section class="endpoints">
+  <h2>{{ t.endpoints }}</h2>
+  <p class="muted small">{{ t.writes }}</p>
+  @for (endpoint of endpoints; track endpoint.id) {
+    <details [id]="endpoint.id">
+      <summary>
+        <code
+          ><strong>{{ endpoint.method }}</strong> {{ endpoint.path }}</code
+        >
+        <span>{{ endpoint[lang].label }}</span>
+      </summary>
+      <div class="stack example">
+        <p>{{ endpoint[lang].help }}</p>
+        <div class="examples">
+          <div class="stack tight">
+            <h3>{{ t.request }}</h3>
+            <code class="request-url"
+              >{{ endpoint.method }} {{ origin() }}{{ endpoint.path
+              }}{{ endpoint.method === 'GET' ? endpoint.input : '' }}</code
+            >
+            @if (endpoint.method === 'POST') {
+              <pre><code>{{ endpoint.input | json }}</code></pre>
+            }
+          </div>
+          <div class="stack tight">
+            <h3>{{ t.response }} · HTTP 200</h3>
+            <pre><code>{{ endpoint.response | json }}</code></pre>
+          </div>
+        </div>
+      </div>
+    </details>
+  }
+</section>
+
+<div class="reference-lists">
+  <section id="units" class="stack">
+    <h2>{{ t.units }}</h2>
+    <p>{{ t.direction }}</p>
+    <ul class="list">
+      @for (unit of units; track unit) {
+        <li>
+          <code>{{ unit }}</code>
+          <span>{{ common.units[unit] }}</span>
+          <small>{{ common.directions[defaults[unit]] }}</small>
+        </li>
+      }
+    </ul>
+  </section>
+  <section id="errors" class="stack">
+    <h2>{{ t.errors }}</h2>
+    <p>{{ t.quota }}</p>
+    <ul class="list">
+      @for (error of errors; track error.code) {
+        <li>
+          <code>{{ error.code }}</code>
+          <span>{{ error[lang] }}</span>
+        </li>
+      }
+    </ul>
+    <p>{{ t.handling }}</p>
+    <pre><code>{{ errorExample | json }}</code></pre>
+  </section>
+</div>

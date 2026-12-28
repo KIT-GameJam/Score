@@ -14,7 +14,10 @@ export function integer(value: number, language: Language): string {
 }
 
 export function percentage(value: number, language: Language): string {
-  return integer(value, language) + percent[language];
+  // Keep tiny shares distinct from none or all. Game score units use exact integers below.
+  const boundary = value > 0 && value < 0.1 ? '<' : value < 100 && value > 99.9 ? '>' : '';
+  const shown = boundary === '<' ? 0.1 : boundary === '>' ? 99.9 : Math.round(value * 10) / 10;
+  return boundary + integer(shown, language) + percent[language];
 }
 
 export function score(value: number, unit: Unit, language: Language): string {

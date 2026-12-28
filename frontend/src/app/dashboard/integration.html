@@ -1,0 +1,91 @@
+<div class="row split">
+  <h2>{{ t().clients }}</h2>
+  <a routerLink="/docs/api" [state]="{ jamId: game().jam.id }" class="small">{{ t().apiDocs }}</a>
+</div>
+<div role="radiogroup" [attr.aria-label]="t().engine" class="platforms">
+  @for (platform of platforms; track platform.id) {
+    <label>
+      <input
+        type="radio"
+        name="platform"
+        [value]="platform.id"
+        [checked]="engine() === platform.id"
+        (change)="engine.set(platform.id)"
+      />
+      <img [src]="'icons/' + platform.icon + '.svg'" width="22" height="22" alt="" />
+      {{ platform.label }}
+    </label>
+  }
+</div>
+<div class="row split download">
+  @switch (engine()) {
+    @case ('godot') {
+      <div role="radiogroup" class="row languages" [attr.aria-label]="t().clientLanguage">
+        <label>
+          <input
+            type="radio"
+            name="godot"
+            value="godot-gdscript"
+            [checked]="godot() === 'godot-gdscript'"
+            (change)="godot.set('godot-gdscript')"
+          />
+          GDScript
+        </label>
+        <label>
+          <input
+            type="radio"
+            name="godot"
+            value="godot-csharp"
+            [checked]="godot() === 'godot-csharp'"
+            (change)="godot.set('godot-csharp')"
+          />
+          C#
+        </label>
+      </div>
+    }
+    @case ('unity') {
+      <span>Unity 6 · C#</span>
+    }
+    @case ('python') {
+      <span>Python 3.10+</span>
+    }
+  }
+  <a
+    class="button small"
+    [href]="'/api/dashboard/games/' + game().id + '/clients/' + target()"
+    [attr.aria-label]="t().download + ' ' + filename()"
+    [title]="t().download + ' ' + filename()"
+    [download]="filename()"
+  >
+    <svg
+      aria-hidden="true"
+      width="17"
+      height="17"
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.7"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      <path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4" />
+    </svg>
+    {{ filename() }}
+  </a>
+</div>
+<div class="small instructions" aria-live="polite">
+  <p>
+    @if (target() === 'godot-csharp' || target() === 'python') {
+      <strong>{{ t().native }}.</strong>
+    }
+    {{ t().setup[target()] }}
+    @if (engine() === 'godot') {
+      {{ t().godotKey }}
+    }
+  </p>
+  @if (engine() === 'godot') {
+    <p class="muted">{{ t().godotExport }}</p>
+  } @else if (engine() === 'unity') {
+    <p class="muted">{{ t().unityKey }}</p>
+  }
+</div>

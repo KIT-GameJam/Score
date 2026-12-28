@@ -1,8 +1,7 @@
 .skip {
   position: absolute;
-  z-index: 1;
   background: white;
-  padding: 0.5rem;
+  padding: 0.5rem 1rem;
   left: 1rem;
   top: -5rem;
   &:focus {
@@ -10,7 +9,6 @@
   }
 }
 header {
-  background: white;
   border-bottom: 1px solid var(--rule);
 }
 .bar,
@@ -21,14 +19,13 @@ nav,
   align-items: center;
 }
 .bar {
-  gap: clamp(1.2rem, 4vw, 3rem);
+  gap: clamp(1.5rem, 4vw, 3rem);
   justify-content: space-between;
 }
 .brand {
-  gap: 0.45rem;
-  font-size: 1.8rem;
-  letter-spacing: -0.07em;
-  font-weight: 700;
+  gap: 0.4rem;
+  font: 700 1.55rem/1 var(--heading);
+  letter-spacing: -0.05em;
 }
 a {
   color: var(--ink);
@@ -38,11 +35,12 @@ nav {
   gap: clamp(1rem, 3vw, 2rem);
   margin-right: auto;
   a {
-    padding: 1.3rem 0 calc(1.3rem - 3px);
+    padding: 1rem 0 calc(1rem - 3px);
     border-bottom: 3px solid transparent;
-    font-weight: 650;
+    font-weight: 600;
+    font-size: 0.94rem;
     &.current {
-      border-color: var(--red);
+      border-color: var(--accent);
     }
     &:hover {
       color: var(--red);
@@ -50,45 +48,49 @@ nav {
   }
 }
 .languages {
-  gap: 2px;
-  padding: 3px;
-  border: 1px solid var(--rule);
-  border-radius: 0.55rem;
   button {
+    background: none;
+    color: var(--muted);
+    padding: 0.3rem 0.55rem;
+    font-size: 0.875rem;
+    font-weight: 500;
     border: 0;
-    border-radius: 0.36rem;
-    color: var(--ink);
-    background-color: white;
-    padding: 0.32rem 0.62rem;
-    font-size: 0.82rem;
-    font-weight: 700;
     &:hover {
-      background-color: var(--wash);
+      text-decoration: underline;
     }
     &[aria-pressed='true'] {
-      color: white;
-      background: var(--ink);
+      font-weight: 750;
+      color: var(--ink);
     }
+  }
+  &::before {
+    content: '';
+    height: 0.85rem;
+    border-left: 1px solid #c5c5c5;
+    order: 1;
+  }
+  button:last-child {
+    order: 2;
   }
 }
 main {
-  padding-block: clamp(1.5rem, 5vw, 3rem) 4rem;
+  padding-block: clamp(1.3rem, 3.5vw, 2.3rem) 3rem;
 }
 main:focus {
   outline: none;
 }
-@media (max-width: 35rem) {
+@media (max-width: 33rem) {
   .bar {
     flex-wrap: wrap;
     gap: 0;
-    padding-top: 0.7rem;
+    padding-top: 0.6rem;
   }
   nav {
     order: 2;
     flex-basis: 100%;
-    gap: 1.75rem;
+    gap: 1.5rem;
     a {
-      padding-block: 0.7rem 0.48rem;
+      padding-block: 0.6rem 0.42rem;
     }
   }
 }

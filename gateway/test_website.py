@@ -104,7 +104,7 @@ class DashboardTests(WebsiteCase):
 
     def test_one_time_keys_revocation_and_rotation(self):
         self.login(self.owner)
-        body = {"action": "rotate", "environment": DEV}
+        body = {"action": "create", "environment": DEV}
         response = self.post(self.root + "/keys", body)
         self.assertIn("no-store", response["Cache-Control"])
         key = response.json()["key"]
@@ -116,13 +116,25 @@ class DashboardTests(WebsiteCase):
         self.assertNotContains(dashboard, key)
         self.assertNotContains(dashboard, GameKey.objects.get().digest)
         self.assertContains(dashboard, key[:8])
-        replacement = self.post(self.root + "/keys", body).json()["key"]
+        rotated = self.post(self.root + "/keys", {**body, "action": "rotate"})
+        replacement = rotated.json()["key"]
         self.assertIsNone(services.resolve_key(key))
         self.assertIsNotNone(services.resolve_key(replacement))
         revoked = self.post(self.root + "/keys", {**body, "action": "revoke"}).json()
         self.assertIsNone(revoked["key"])
         self.assertFalse(revoked["game"]["keys"])
         self.assertIsNone(services.resolve_key(replacement))
+
+    def test_stale_create_does_not_replace_an_active_key(self):
+        self.login(self.owner)
+        path = self.root + "/keys"
+        body = {"action": "create", "environment": PROD}
+        original = self.post(path, body).json()["key"]
+        stale = self.post(path, body)
+        self.assertEqual(stale.status_code, 400)
+        self.assertEqual(stale.json()["error"]["code"], "key_exists")
+        self.assertNotIn("key", stale.json())
+        self.assertEqual(services.resolve_key(original), GameKey.objects.get())
 
     def test_immediate_registration_and_configuration(self):
         self.login(self.owner)
@@ -204,6 +216,31 @@ class PublicTests(WebsiteCase):
         services.submit_highscore(self.game, DEV, "Private", 1)
         services.submit_progress(self.elsewhere, PROD, "Sam", 99)
 
+    def test_jam_registration_link_reflects_only_the_current_owner(self):
+        response = self.get(self.jam_url)
+        self.assertIn("no-store", response["Cache-Control"])
+        anonymous = response.json()
+        self.assertEqual(anonymous["registration"], "open")
+        self.login(self.owner)
+        self.assertEqual(
+            self.get(self.jam_url).json(), {**anonymous, "registration": "owned"}
+        )
+        self.game.removed_at = timezone.now()
+        self.game.save(update_fields=["removed_at"])
+        for path in (self.jam_url, "/api/jams"):
+            result = self.get(path).json()
+            jam = (
+                next(j for j in result["jams"] if j["id"] == self.jam.pk)
+                if "jams" in result
+                else result
+            )
+            self.assertEqual(jam["registration"], "unavailable")
+            self.assertNotIn(
+                self.game.title, [g["title"] for g in jam.get("games", [])]
+            )
+        self.assertEqual(self.post("/api/logout", {}).status_code, 200)
+        self.assertEqual(self.get(self.jam_url).json()["registration"], "open")
+
     def test_empty_and_development_only_data_never_leak(self):
         jam = self.get(self.jam_url).json()
         self.assertEqual(jam["standings"], [])
@@ -225,7 +262,13 @@ class PublicTests(WebsiteCase):
         services.confirm(self.game, PROD, "Ben")
         self.assertEqual(
             self.get("/api/jams").json()["jams"][-1],
-            {"id": self.jam.pk, "name": "Winter", "game_count": 2, "player_count": 3},
+            {
+                "id": self.jam.pk,
+                "name": "Winter",
+                "registration": "open",
+                "game_count": 2,
+                "player_count": 3,
+            },
         )
         jam = self.get(self.jam_url).json()
         self.assertEqual([g["player_count"] for g in jam["games"]], [3, 1])

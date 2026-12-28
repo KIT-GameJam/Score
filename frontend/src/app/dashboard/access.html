@@ -1,104 +1,64 @@
-<div class="stack">
-  <section class="panel pad stack">
+<div class="dashboard-group">
+  <section class="stack">
     <h2>{{ t().keys }}</h2>
     <p class="muted small">{{ t().keyHint }}</p>
     <ul class="list">
       @for (key of keys(); track key.environment) {
         <li class="key">
-          <div class="row split">
+          <div class="row split key-heading">
             <h3>{{ t()[key.environment] }}</h3>
+            @if (key.environment === 'development') {
+              <button
+                type="button"
+                class="button small danger reset"
+                aria-haspopup="dialog"
+                [attr.aria-disabled]="store.busy()"
+                (click)="reset()"
+              >
+                {{ t().devReset }}
+              </button>
+            }
+          </div>
+          <div class="row split">
             @if (key.prefix) {
               <code>{{ key.prefix }}…</code>
             } @else {
               <small>{{ t().inactive }}</small>
             }
-          </div>
-          <div class="row">
-            <button
-              type="button"
-              class="button small"
-              [disabled]="store.busy()"
-              [attr.aria-label]="
-                (key.prefix ? t().rotate : t().generate) + ' · ' + t()[key.environment]
-              "
-              (click)="manageKey(key.environment, 'rotate', !!key.prefix)"
-            >
-              {{ key.prefix ? t().rotate : t().generate }}
-            </button>
-            @if (key.prefix) {
+            <div class="row">
               <button
                 type="button"
-                class="button small danger"
+                class="button small"
                 [disabled]="store.busy()"
-                [attr.aria-label]="t().revoke + ' · ' + t()[key.environment]"
-                (click)="manageKey(key.environment, 'revoke', true)"
+                [attr.aria-label]="
+                  (key.prefix ? t().rotate : t().generate) + ' · ' + t()[key.environment]
+                "
+                (click)="manageKey(key.environment, key.prefix ? 'rotate' : 'create')"
               >
-                {{ t().revoke }}
+                {{ key.prefix ? t().rotate : t().generate }}
               </button>
-            }
+              @if (key.prefix) {
+                <button
+                  type="button"
+                  class="text-action"
+                  [disabled]="store.busy()"
+                  [attr.aria-label]="t().revoke + ' · ' + t()[key.environment]"
+                  (click)="manageKey(key.environment, 'revoke')"
+                >
+                  {{ t().revoke }}
+                </button>
+              }
+            </div>
           </div>
+          @if (key.environment === 'development') {
+            <app-notice section="reset" />
+          }
         </li>
       }
     </ul>
     <app-notice section="keys" />
   </section>
-  <section class="panel pad stack">
-    <h2>{{ t().clients }}</h2>
-    <p class="muted small">{{ t().clientTip }}</p>
-    <code>{{ apiBaseUrl() }}</code>
-    <label
-      >{{ t().engine }}
-      <select #engine (change)="target.set(engine.value)">
-        <option value="godot-gdscript">Godot · GDScript</option>
-        <option value="godot-csharp">Godot · C# ({{ t().native }})</option>
-        <option value="unity-csharp">Unity · C#</option>
-        <option value="python">Python ({{ t().native }})</option>
-      </select>
-    </label>
-    <div>
-      <a
-        class="button"
-        [href]="'/api/dashboard/games/' + game().id + '/clients/' + target()"
-        download
-        >{{ t().download }} ↓</a
-      >
-    </div>
-  </section>
-  <section class="panel pad stack">
-    <h2>{{ t().devReset }}</h2>
-    <p class="muted small">{{ t().resetTip }}</p>
-    <label class="scope">
-      <input
-        type="radio"
-        name="scope"
-        value="highscore"
-        [checked]="scope() === 'highscore'"
-        (change)="scope.set('highscore')"
-        [disabled]="store.busy()"
-      />
-      {{ t().highscoreOnly }}
-    </label>
-    <label class="scope">
-      <input
-        type="radio"
-        name="scope"
-        value="full"
-        [checked]="scope() === 'full'"
-        (change)="scope.set('full')"
-        [disabled]="store.busy()"
-      />
-      {{ t().full }}
-    </label>
-    <app-notice section="reset" />
-    <div>
-      <button
-        type="button"
-        class="button danger"
-        [disabled]="store.busy()"
-        (click)="reset(scope())"
-      >
-        {{ t().reset }}
-      </button>
-    </div>
+  <section class="stack">
+    <app-integration [game]="game()" />
   </section>
 </div>

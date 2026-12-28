@@ -23,6 +23,10 @@ describe('score displays', () => {
   });
   it('distinguishes whole progress and rarity from hundredth-percent scores', () => {
     expect(percentage(80, 'en')).toBe('80%');
+    expect(percentage(800 / 9, 'en')).toBe('88.9%');
+    expect(percentage(0.01, 'en')).toBe('<0.1%');
+    expect(percentage(99.98, 'de')).toBe('>99,9\u00a0%');
+    expect(percentage(100, 'en')).toBe('100%');
     expect(percentage(12.5, 'de')).toBe('12,5\u00a0%');
   });
 });

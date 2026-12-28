@@ -11,43 +11,75 @@ import { Status } from './status';
   template: `
     @if (feed().data; as jam) {
       <div class="page-header">
-        <a routerLink="/">← {{ t().back }}</a>
+        <a class="back" routerLink="/">← {{ t().back }}</a>
         <div class="row split">
           <h1>{{ jam.name }}</h1>
-          <app-status [state]="feed()" />
+          @if (jam.registration === 'unavailable') {
+            <small>{{ t().registrationUnavailable }}</small>
+          } @else {
+            <a class="button" [routerLink]="['/dashboard/jams', jam.id]">{{
+              jam.registration === 'owned' ? t().manageGame : t().registerLink
+            }}</a>
+          }
         </div>
       </div>
+      <app-status [state]="feed()" />
       <div class="columns">
         <section>
-          <div class="section-header row">
-            <h2>{{ t().leaderboard }}</h2>
-            <span class="count">{{ i18n.number(jam.standings.length) }}</span>
-          </div>
           <app-board [jamId]="jam.id" [rows]="jam.standings" />
         </section>
         <section>
-          <div class="section-header row">
-            <h2>{{ t().games }}</h2>
-            <span class="count">{{ i18n.number(jam.games.length) }}</span>
+          <div class="section-header">
+            <h2>
+              {{ t().games }} <span class="count">({{ i18n.number(jam.games.length) }})</span>
+            </h2>
           </div>
-          <ul class="panel list">
-            @for (game of jam.games; track game.id) {
-              <li>
-                <a class="item" [routerLink]="['/games', game.id]">
-                  <span class="stack tight">
-                    <strong>{{ game.title }}</strong>
-                    <small>{{ t().players }} · {{ i18n.number(game.player_count) }}</small>
-                  </span>
-                </a>
-              </li>
-            } @empty {
-              <li class="empty">{{ t().noGames }}</li>
-            }
-          </ul>
+          @if (jam.games.length) {
+            <table class="directory" [attr.aria-label]="t().games">
+              <thead>
+                <tr>
+                  <th scope="col">{{ t().title }}</th>
+                  <th scope="col">{{ t().players }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (game of jam.games; track game.id) {
+                  <tr>
+                    <th scope="row">
+                      <a [routerLink]="['/games', game.id]">{{ game.title }}</a>
+                    </th>
+                    <td>{{ i18n.number(game.player_count) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          } @else {
+            <p class="empty">{{ t().noGames }}</p>
+          }
+          <details class="small">
+            <summary>{{ t().scoring }}</summary>
+            <p>{{ t().pointsHint }}</p>
+          </details>
         </section>
       </div>
     } @else {
       <app-status [state]="feed()" />
+    }
+  `,
+  styles: `
+    .directory th:last-child {
+      width: 5.25rem;
+    }
+    details {
+      margin-top: 1rem;
+      color: var(--muted);
+    }
+    summary {
+      width: fit-content;
+      cursor: pointer;
+    }
+    p {
+      margin-top: 0.4rem;
     }
   `,
 })

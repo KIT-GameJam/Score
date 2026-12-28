@@ -7,6 +7,10 @@ single game and environment. Requests use no website session or cookies.
 Rate-limit game traffic and validate all inputs. The server trusts the game's
 report of play and cannot establish that the submitted result was earned.
 
+The website's public `/docs/api` page lists the deployment's base URL,
+all seven endpoints, request and response examples, units, limits and
+error codes in English and German. Opening it needs no game key.
+
 ## HTTP contract for 0.1.0
 
 Send the game key in `X-API-Key`. Send POST bodies as `application/json`.
