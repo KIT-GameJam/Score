@@ -26,11 +26,12 @@ the [jam directory](http://localhost:4200/). Open a jam and select
 opens existing games. The [game API reference](http://localhost:4200/docs/api)
 is available without signing in. The frontend adds no example players or games.
 
-The language switch changes the current page in place and stores only the
-chosen language. Developer text and arcade names remain unchanged. Visible
-public pages refresh every three seconds. A temporary outage leaves the last
-successful result on screen until the next successful refresh. A removed page
-clears its results.
+The site follows the device's light or dark setting until you select a mode
+in the top right. The browser remembers the mode and language locally.
+Switching languages preserves developer text and arcade names.
+
+Visible public pages refresh every three seconds. During an outage, they
+keep the last successful result on screen. A removed page clears its results.
 
 ## Checks
 
@@ -53,7 +54,10 @@ actions, CSRF headers, session expiry and the one-time key dialog. Use
 The production build writes static files to `dist/score/browser/` and
 dependency notices to `dist/score/3rdpartylicenses.txt`. The
 [frontend image](Dockerfile) packages both for Caddy. Browser assets,
-including the Space Grotesk font, are served locally.
+including the Space Grotesk font, are served locally. The build disables
+critical CSS inlining because Angular only extracts the light palette from
+the empty app shell. Loading both palettes before the first paint prevents
+a white flash in night mode.
 
 The [Godot](https://github.com/simple-icons/simple-icons/blob/develop/icons/godotengine.svg),
 [Unity](https://github.com/simple-icons/simple-icons/blob/develop/icons/unity.svg),

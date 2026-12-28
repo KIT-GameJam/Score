@@ -25,8 +25,12 @@ text, including validation, empty states and errors. Format numbers for
 the selected language. Preserve developer-supplied text, identifiers and
 player names when switching languages.
 
-Use a white page, neutral table headers and simple row dividers. The
-directory lists jams and counts. Each jam's leaderboard offers optional
+Use a white background in light mode and charcoal in night mode, with
+neutral table headers and simple row dividers. Follow the device setting
+until the visitor uses the toggle beside the language switch. Remember
+their choice in the browser across the public site, dashboard and API docs.
+
+The directory lists jams and counts. Each jam's leaderboard offers optional
 scoring help and a [registration link](01-registration.md) for that jam.
 Signed-in owners see a link to manage their game instead. Align numeric
 results for comparison and keep player and
@@ -54,3 +58,4 @@ changing after the jam.
 - [ ] A player with only an achievement has a page showing the unlock without inventing a high score.
 - [ ] Tied players share a rank and the next rank skips the tied positions.
 - [ ] Both languages cover public and dashboard flows. Switching languages keeps the current jam, game or player.
+- [ ] Switching modes keeps the current view and form entries. Reloading restores the selected mode when browser storage is available.

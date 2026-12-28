@@ -49,7 +49,7 @@ function highlight(code: string) {
     :host {
       display: block;
       min-width: 0;
-      background: #f5f6f7;
+      background: var(--code-bg);
       border-radius: 4px;
     }
     .row {
@@ -84,14 +84,14 @@ function highlight(code: string) {
       font-family: Consolas, 'Liberation Mono', monospace;
     }
     .keyword {
-      color: #a3213e;
+      color: var(--keyword);
       font-weight: 600;
     }
     .string {
-      color: #176345;
+      color: var(--string);
     }
     .number {
-      color: #2756a9;
+      color: var(--number);
     }
     small {
       display: block;

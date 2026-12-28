@@ -122,6 +122,23 @@ def screenshot(page, name, *, full_page=True):
         page.screenshot(path=Path(directory) / f"{name}.png", full_page=full_page)
 
 
+def check_night_mode(page):
+    toggle = page.get_by_role("button", name="Night mode", exact=True)
+    root = page.locator("html")
+    expect(toggle).to_have_attribute("aria-pressed", "false")
+    expect(root).to_have_css("color-scheme", "light")
+    page.emulate_media(color_scheme="dark")
+    expect(toggle).to_have_attribute("aria-pressed", "true")
+    expect(root).to_have_css("color-scheme", "dark")
+    screenshot(page, "jam-night")
+    toggle.press("Space")
+    expect(root).to_have_css("color-scheme", "light")
+    page.emulate_media(color_scheme="light")
+    toggle.click()
+    expect(toggle).to_have_attribute("aria-pressed", "true")
+    expect(root).to_have_css("color-scheme", "dark")
+
+
 def check_test_reset(page, api, credential):
     headers = {"X-API-Key": credential}
     for path, data in [("progress", {"progress": 25}), ("highscore", {"value": 500})]:
@@ -383,6 +400,7 @@ def check_site(page, port, seed):
     jam_route = f"/dashboard/jams/{seed['jam']}"
     expect(register).to_have_attribute("href", jam_route)
     screenshot(page, "jam")
+    check_night_mode(page)
 
     # A real production write in this disposable database should be visible
     # on the existing page after the next poll. Development never appears.
@@ -405,6 +423,10 @@ def check_site(page, port, seed):
     expect(page.locator("main")).to_contain_text("9,700 pts")
     page.get_by_role("button", name="Deutsch").click()
     page.reload()
+    expect(page.get_by_role("button", name="Nachtmodus")).to_have_attribute(
+        "aria-pressed", "true"
+    )
+    expect(page.locator("html")).to_have_css("color-scheme", "dark")
     expect(page.locator("main")).to_contain_text("9.700 Pkt.")
     page.set_viewport_size({"width": 360, "height": 780})
     screenshot(page, "player-de")
@@ -438,6 +460,11 @@ def check_site(page, port, seed):
     ).to_be_visible()
     expect(page.locator("select")).to_have_count(0)
     page.locator('input[name="title"]').fill("Skyline")
+    mode = page.get_by_role("button", name="Night mode", exact=True)
+    expect(mode).to_have_attribute("aria-pressed", "true")
+    mode.click()
+    expect(page.locator('input[name="title"]')).to_have_value("Skyline")
+    expect(page.locator("html")).to_have_css("color-scheme", "light")
     page.get_by_role("button", name="Register game").click()
     expect(page.get_by_role("heading", name="Skyline")).to_be_visible()
     page.get_by_role("link", name="Winter Jam", exact=True).click()
@@ -459,6 +486,9 @@ def check_site(page, port, seed):
     expect(page.get_by_role("heading", name="First win")).to_be_visible()
     expect(add).to_be_focused()
     screenshot(page, "dashboard")
+    mode.click()
+    expect(page.locator("html")).to_have_css("color-scheme", "dark")
+    screenshot(page, "dashboard-night")
     edit = page.get_by_role("button", name="Edit · First win")
     edit.click()
     expect(editor.locator('input[name="name"]')).to_be_focused()
@@ -560,7 +590,9 @@ def main():
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
             # Caddy uses a private, ephemeral CA for *.localhost.
-            context = browser.new_context(ignore_https_errors=True, locale="en-US")
+            context = browser.new_context(
+                ignore_https_errors=True, locale="en-US", color_scheme="light"
+            )
             page = context.new_page()
             check_game(page, port, seed["key"], lambda: django(EXHAUST))
             check_site(page, port, seed)

@@ -6,7 +6,17 @@
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/svg+xml" href="mark.svg" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#ffffff" />
+    <script>
+      // Apply a saved choice before the first paint. CSS follows the device otherwise.
+      try {
+        const theme = localStorage.getItem('score-theme');
+        if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+      } catch {
+        // Storage is optional.
+      }
+    </script>
   </head>
   <body>
     <app-root></app-root>
