@@ -57,6 +57,34 @@ input {
   min-height: 2rem;
   font-weight: 500;
 }
+dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: fit-content(36%) minmax(0, 1fr);
+  gap: 0.4rem 1rem;
+}
+dt {
+  color: var(--muted);
+}
+dd {
+  margin: 0;
+}
+dd code {
+  font-size: 0.94em;
+  user-select: all;
+}
+details,
+.instructions p {
+  margin-top: 0.6rem;
+}
+summary {
+  color: var(--red);
+  cursor: pointer;
+  width: fit-content;
+}
+summary:hover {
+  text-decoration: underline;
+}
 @media (max-width: 24rem), (min-width: 48.01rem) and (max-width: 55rem) {
   label {
     gap: 0.3rem;

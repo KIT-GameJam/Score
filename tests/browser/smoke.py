@@ -217,65 +217,97 @@ def check_integrations(page, api, credential):
         assert marker in source
 
     download("Score.gd", "res://score.key", "extends Node")
-    expect(integration).to_contain_text("web and desktop")
-    expect(integration).to_contain_text("SCORE_API_KEY")
+    expect(integration.locator("dl")).to_contain_text("Supported")
+    expect(integration.locator("details p").first).not_to_be_visible()
+    integration.locator("summary").press("Enter")
+    expect(integration.locator("details p").first).to_be_visible()
+    expect(integration.locator("details")).to_contain_text("SCORE_API_KEY")
+    screenshot(page, "dashboard-exports")
+    integration.locator("summary").press("Enter")
     integration.get_by_role("radio", name="C#").check()
     download("Score.cs", "Godot .NET", "Godot")
-    expect(integration).to_contain_text("doesn’t support web exports")
+    expect(integration.locator("dl")).to_contain_text("Unavailable in Godot 4 with C#")
     screenshot(page, "dashboard-godot-csharp")
     integration.locator(".platforms label").filter(has_text="Unity").click()
     expect(integration.get_by_role("radio", name="GDScript")).to_have_count(0)
     download("Score.cs", "Assets/Resources/score-key.txt", "UnityEngine")
+    screenshot(page, "dashboard-unity")
     integration.get_by_role("radio", name="Unity").press("ArrowRight")
     expect(integration.get_by_role("radio", name="Python")).to_be_checked()
     download("score.py", "SCORE_API_KEY", "import asyncio")
-    expect(integration).to_contain_text("doesn’t run in a browser")
+    expect(integration.locator("dl")).to_contain_text("Not supported")
+    screenshot(page, "dashboard-python")
     dashboard = page.url
     integration.get_by_role("link", name="API documentation").click()
     expect(page.get_by_role("heading", name="Game API")).to_be_visible()
     expect(page.locator("#api-base")).to_have_text(api + "/v1")
-    expect(page.locator(".source pre")).to_contain_text(
-        'await score.progress("Alex", 75)'
-    )
+    expect(page.locator(".source pre")).to_contain_text('score.progress("Alex", 75)')
+    expect(page.locator(".source strong")).to_have_text("test_score.py")
+    assert credential not in page.content()
+    screenshot(page, "docs-python")
+    topics = page.locator("#api-topics")
+    topics.get_by_role("link", name="Limits and errors").click()
     expect(page.locator("#errors")).to_contain_text("error.retry_after")
-    expect(page.locator(".endpoints details")).to_have_count(7)
-    page.locator("#progress summary").click()
+    screenshot(page, "docs-errors")
+    topics.get_by_role("link", name="Save progress").click()
     expect(page.locator("#progress .request-url")).to_have_text(
         f"POST {api}/v1/progress"
     )
-    expect(page.locator("#progress pre").first).to_contain_text('"progress": 75')
-    assert credential not in page.content()
-    screenshot(page, "docs-python")
+    expect(page.locator("#progress .examples pre").first).to_contain_text(
+        '"progress": 75'
+    )
+    expect(page.locator("article")).to_be_focused()
+    screenshot(page, "docs-progress")
+    page.set_viewport_size({"width": 860, "height": 850})
+    topics.get_by_role("link", name="Look up a player").click()
+    expect(page.locator("#player .call")).to_contain_text(
+        'result = await score.player("Alex")'
+    )
+    screenshot(page, "docs-player-tablet")
+    page.go_back()
+    expect(page.locator("#progress .call")).to_be_visible()
     page.set_viewport_size({"width": 320, "height": 720})
     page.get_by_role("button", name="Deutsch").click()
     expect(page.get_by_role("heading", name="Spiel-API")).to_be_visible()
-    expect(page.locator("#progress pre").first).to_be_visible()
     expect(page.locator("#progress .call")).to_contain_text(
         'await score.progress("Alex", 75)'
     )
-    expect(page.locator("#units")).to_contain_text("01:23,456")
-    expect(page.locator("#units tbody th small").first).to_be_visible()
-    expect(page.locator(".source strong")).to_have_text("test_score.py")
-    assert page.locator(".source pre").evaluate(
-        "el => el.scrollWidth <= el.clientWidth"
-    )
-    screenshot(page, "docs-python-de")
+    screenshot(page, "docs-progress-de")
     for label, call in (
-        ("Godot · GDScript", "await Score.progress("),
-        ("Godot · C#", "await Score.Progress("),
-        ("Unity · C#", "StartCoroutine(Score.Progress("),
+        ("Godot GDScript", "await Score.progress("),
+        ("Godot C#", "await Score.Progress("),
+        ("Unity C#", "StartCoroutine(Score.Progress("),
         ("cURL", "curl -sS"),
     ):
         page.get_by_role("link", name=label, exact=True).click()
         expect(page.locator("#progress .call")).to_contain_text(call)
-        assert page.locator(".source pre").evaluate(
-            "el => el.scrollWidth <= el.clientWidth"
-        )
+        expect(page.locator(".call pre")).to_have_css("white-space", "pre")
+        expect(page.locator(".call pre")).to_have_css("overflow-x", "auto")
         assert page.evaluate(
             "document.documentElement.scrollWidth <= window.innerWidth"
         )
     expect(page.locator("#progress .call")).to_contain_text(api + "/v1/progress")
     page.get_by_role("link", name="Python", exact=True).click()
+    contents = page.get_by_role("button", name="Inhalt")
+    expect(topics).not_to_be_visible()
+    contents.click()
+    expect(topics).to_be_visible()
+    screenshot(page, "docs-menu-de", full_page=False)
+    topics.get_by_role("link", name="Einheiten für Rekorde").press("Escape")
+    expect(contents).to_be_focused()
+    contents.press("Enter")
+    topics.get_by_role("link", name="Einheiten für Rekorde").press("Enter")
+    expect(topics).not_to_be_visible()
+    expect(page.locator("#units")).to_contain_text("01:23,456")
+    expect(page.locator("#units tbody th small").first).to_be_visible()
+    screenshot(page, "docs-units-de")
+    contents.click()
+    topics.get_by_role("link", name="Einrichtung").click()
+    expect(page.locator(".source pre")).to_contain_text('score.progress("Alex", 75)')
+    assert page.locator(".source pre").evaluate(
+        "el => el.scrollWidth <= el.clientWidth"
+    )
+    screenshot(page, "docs-python-de")
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     page.get_by_role("button", name="English").click()
     page.set_viewport_size({"width": 1280, "height": 900})

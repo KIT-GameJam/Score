@@ -1,53 +1,77 @@
-import { Component, computed, inject, input } from '@angular/core';
-import { LanguageService } from './language';
+import { Component, computed, input } from '@angular/core';
 
 export const clients = {
-  'godot-gdscript': { label: 'Godot · GDScript', file: 'Score.gd', example: 'ScoreTest.gd' },
-  'godot-csharp': { label: 'Godot · C#', file: 'Score.cs', example: 'ScoreTest.cs' },
-  'unity-csharp': { label: 'Unity · C#', file: 'Score.cs', example: 'Assets/ScoreTest.cs' },
-  python: { label: 'Python', file: 'score.py', example: 'test_score.py' },
+  'godot-gdscript': {
+    label: 'Godot GDScript',
+    file: 'Score.gd',
+    example: 'ScoreTest.gd',
+    key: 'res://score.key',
+  },
+  'godot-csharp': {
+    label: 'Godot C#',
+    file: 'Score.cs',
+    example: 'ScoreTest.cs',
+    key: 'res://score.key',
+  },
+  'unity-csharp': {
+    label: 'Unity C#',
+    file: 'Score.cs',
+    example: 'Assets/ScoreTest.cs',
+    key: 'Assets/Resources/score-key.txt',
+  },
+  python: { label: 'Python', file: 'score.py', example: 'test_score.py', key: 'SCORE_API_KEY' },
 } as const;
 export type Client = keyof typeof clients;
 
 const en = {
-  gdscript: 'Add `Score.gd` as an autoload named `Score`.',
-  csharp: 'Add `Score.cs` to your Godot .NET project.',
-  godotKey:
-    'Put the key in `res://score.key`. In the editor and on desktop, `SCORE_API_KEY` overrides this file.',
-  godotExport: 'Under Export → Resources, add `score.key` to the non-resource file filter.',
-  godotWeb:
-    'For web and desktop exports, add `score.key` to the non-resource file filter under Export → Resources.',
-  godotNoWeb: 'Godot 4 C# doesn’t support web exports.',
-  unity: 'Put `Score.cs` in `Assets/`.',
-  unityKey: 'Paste just the key into `Assets/Resources/score-key.txt`.',
-  unityWeb:
-    'Web builds read this file. In the editor and desktop builds, `SCORE_API_KEY` takes priority.',
-  python: 'Put `score.py` next to your game’s main script.',
-  pythonKey: 'Set the `SCORE_API_KEY` environment variable before starting Python.',
-  pythonNoWeb: 'This Python client doesn’t run in a browser.',
-  local:
-    'This file connects to localhost. Before publishing, download it from the jam’s HTTPS site and rebuild.',
+  keyFile: 'Key file',
+  variable: 'Key variable',
+  web: 'Web export',
+  supported: 'Supported',
+  script: 'Script',
+  builds: 'Export settings',
+  override: 'The editor and desktop builds check `SCORE_API_KEY` first.',
+  godotExport: 'In Export → Resources, add `score.key` to the filter for non-resource files.',
+  unityExport: 'Web builds use the key file. Rebuild the game after changing it.',
+  local: 'This file uses localhost. For release, get a copy from the jam’s HTTPS site.',
+  'godot-gdscript': { location: '`Score.gd` as `Score`', browser: '' },
+  'godot-csharp': {
+    location: '`Score.cs` in your Godot .NET project',
+    browser: 'Unavailable in Godot 4 with C#',
+  },
+  'unity-csharp': { location: '`Assets/Score.cs`', browser: '' },
+  python: {
+    location: '`score.py` beside your main script',
+    browser: 'Not supported by this client',
+  },
 };
+
 const de: typeof en = {
-  gdscript: 'Richte `Score.gd` als Autoload mit dem Namen `Score` ein.',
-  csharp: 'Füge `Score.cs` zu deinem Godot-.NET-Projekt hinzu.',
-  godotKey:
-    'Speichere den Schlüssel in `res://score.key`. Im Editor und auf dem Desktop hat `SCORE_API_KEY` Vorrang.',
+  keyFile: 'Schlüsseldatei',
+  variable: 'Variable',
+  web: 'Web-Export',
+  supported: 'Unterstützt',
+  script: 'Skript',
+  builds: 'Exporteinstellungen',
+  override: 'Im Editor und auf dem Desktop hat `SCORE_API_KEY` Vorrang vor der Schlüsseldatei.',
   godotExport:
-    'Trage `score.key` im Exportdialog unter Ressourcen in den Filter für Nicht-Ressourcen ein.',
-  godotWeb:
-    'Trage `score.key` für Web und Desktop unter Export → Ressourcen in den Filter für Nicht-Ressourcen ein.',
-  godotNoWeb: 'Godot 4 unterstützt keinen Web-Export mit C#.',
-  unity: 'Lege `Score.cs` in `Assets/` ab.',
-  unityKey: 'Speichere nur den Schlüssel in `Assets/Resources/score-key.txt`.',
-  unityWeb:
-    'Im Browser liest das Spiel diese Datei. Im Editor und auf dem Desktop hat `SCORE_API_KEY` Vorrang.',
-  python: 'Lege `score.py` neben das Startskript deines Spiels.',
-  pythonKey: 'Setze die Umgebungsvariable `SCORE_API_KEY`, bevor du Python startest.',
-  pythonNoWeb: 'Dieser Python-Client läuft nicht im Browser.',
+    'Trage `score.key` unter Export → Ressourcen in den Filter für Nicht-Ressourcen ein.',
+  unityExport:
+    'Im Browser liest das Spiel die Schlüsseldatei. Erstelle das Spiel nach einem Schlüsselwechsel neu.',
   local:
-    'Diese Datei verbindet sich mit localhost. Lade sie vor der Veröffentlichung von der HTTPS-Seite des Jams herunter und erstelle das Spiel neu.',
+    'Diese Datei nutzt localhost. Lade sie vor der Veröffentlichung von der HTTPS-Seite des Jams herunter.',
+  'godot-gdscript': { location: '`Score.gd` als `Score`', browser: '' },
+  'godot-csharp': {
+    location: '`Score.cs` im Godot-.NET-Projekt',
+    browser: 'In Godot 4 mit C# nicht verfügbar',
+  },
+  'unity-csharp': { location: '`Assets/Score.cs`', browser: '' },
+  python: {
+    location: '`score.py` neben dem Startskript',
+    browser: 'Vom Client nicht unterstützt',
+  },
 };
+export const setupCopy = { en, de };
 
 // Translations can place filenames and identifiers anywhere in a sentence.
 @Component({
@@ -66,75 +90,4 @@ const de: typeof en = {
 export class InlineCode {
   readonly text = input.required<string>();
   protected readonly parts = computed(() => this.text().split('`'));
-}
-
-@Component({
-  selector: 'app-client-setup',
-  imports: [InlineCode],
-  template: `
-    @if (note(); as note) {
-      <p>{{ note }}</p>
-    }
-    <ol>
-      @for (step of steps(); track $index) {
-        <li><app-inline-code [text]="step" /></li>
-      }
-      @if (run(); as run) {
-        <li><app-inline-code [text]="run" /></li>
-      }
-    </ol>
-    @if (apiBase()?.startsWith('http://')) {
-      <small>{{ t().local }}</small>
-    }
-  `,
-  styles: `
-    :host {
-      display: block;
-    }
-    p {
-      margin-bottom: 0.45rem;
-      font-weight: 600;
-    }
-    ol {
-      margin: 0;
-      padding-left: 1.25rem;
-    }
-    li + li {
-      margin-top: 0.35rem;
-    }
-    small {
-      display: block;
-      margin-top: 0.6rem;
-    }
-  `,
-})
-export class ClientSetup {
-  readonly target = input.required<Client>();
-  readonly apiBase = input<string>();
-  readonly run = input<string>();
-  private readonly i18n = inject(LanguageService);
-  private readonly t = computed(() => (this.i18n.language() === 'de' ? de : en));
-  protected readonly note = computed(() => {
-    switch (this.target()) {
-      case 'godot-csharp':
-        return this.t().godotNoWeb;
-      case 'python':
-        return this.t().pythonNoWeb;
-      default:
-        return '';
-    }
-  });
-  protected readonly steps = computed(() => {
-    const t = this.t();
-    switch (this.target()) {
-      case 'godot-gdscript':
-        return [t.gdscript, t.godotKey, t.godotWeb];
-      case 'godot-csharp':
-        return [t.csharp, t.godotKey, t.godotExport];
-      case 'unity-csharp':
-        return [t.unity, t.unityKey, t.unityWeb];
-      case 'python':
-        return [t.python, t.pythonKey];
-    }
-  });
 }

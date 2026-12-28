@@ -57,16 +57,13 @@ public class ScoreTest : MonoBehaviour
   python: `import asyncio
 import score
 
-
-async def main():
-    try:
-        result = await score.progress("Alex", 75)
-        print(result["progress"])
-    except score.ScoreError as error:
-        print(error.code)
-
-
-asyncio.run(main())`,
+try:
+    result = asyncio.run(
+        score.progress("Alex", 75),
+    )
+    print(result["progress"])
+except score.ScoreError as error:
+    print(error.code)`,
 };
 
 type Endpoint = (typeof endpoints)[number];
@@ -100,11 +97,12 @@ export function clientCall(target: Client, endpoint: Endpoint): string {
         ? ['"Alex"']
         : [];
   const csharp = method[0]!.toUpperCase() + method.slice(1);
+  const read = endpoint.method === 'GET';
   switch (target) {
     case 'godot-gdscript':
-      return `await Score.${method}(${args.join(', ')})`;
+      return `${read ? 'var result := ' : ''}await Score.${method}(${args.join(', ')})`;
     case 'godot-csharp':
-      return `await Score.${csharp}(${args.join(', ')});`;
+      return `${read ? 'var result = ' : ''}await Score.${csharp}(${args.join(', ')});`;
     case 'unity-csharp':
       return `StartCoroutine(Score.${csharp}(${[...args, 'result =>'].join(', ')}
 {
@@ -112,6 +110,6 @@ export function clientCall(target: Client, endpoint: Endpoint): string {
     else Debug.LogWarning(result.error.code);
 }));`;
     case 'python':
-      return `await score.${method}(${args.join(', ')})`;
+      return `${read ? 'result = ' : ''}await score.${method}(${args.join(', ')})`;
   }
 }

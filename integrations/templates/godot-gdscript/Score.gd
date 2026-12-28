@@ -1,52 +1,62 @@
 # SPDX-License-Identifier: MIT-0
-# Godot 4 GDScript. Add Score.gd as an autoload named Score.
-# Set SCORE_API_KEY to your development key before opening the editor.
-# For exports, put the key alone in res://score.key and add score.key to
-# the non-resource export filter. Browser builds need a reachable HTTPS API.
-# Keep score.key out of Git. Players can read keys in exported games.
-# See the name screen example at the end of this file.
+# Godot 4 · GDScript
+#
+# Autoload   Score.gd as Score
+# Editor     Set SCORE_API_KEY before opening Godot.
+# Export     Put the key alone in res://score.key. Include score.key
+#            in the non-resource export filter.
+# Web        Supported with a reachable HTTPS API.
+#
+# Use a development key for tests. Keep score.key out of Git and assume
+# anyone with an exported build can read the key.
 
 extends Node
+## Await each call and check [code]result.has("error")[/code] before using the reply.
+## Requests retry once on network or server errors. On HTTP 429,
+## [code]result.error.retry_after[/code] gives the Retry-After delay in seconds.
 
 const API_BASE := "@API_BASE@"
 
-# An optional runtime override for games that load configuration themselves.
+## Overrides SCORE_API_KEY and score.key when set at runtime.
 var api_key := ""
 
 
-# Look up 3–32 ASCII letters or digits without recording play. Names come back uppercase.
-# Check result.has("error") after each await. On HTTP 429, result.error.retry_after
-# gives the Retry-After delay in seconds. Let the player keep playing offline.
+## Looks up a name without recording play. Use 3–32 ASCII letters or digits.
+## Returns the uppercase name, [code]played_this_game[/code] and current scores.
 func player(arcade_name: String) -> Dictionary:
 	return await _request("/player?name=" + arcade_name.uri_encode())
 
 
-# Optional. The first accepted result also confirms the name.
+## Records a visit before the player scores. The first result does this automatically.
 func confirm(arcade_name: String) -> Dictionary:
 	return await _request("/player/confirm", {"name": arcade_name})
 
 
-# At 75% completion, use await Score.progress(name, 75). Only the highest
-# whole percentage (0–100) counts toward the jam total.
+## Saves the highest whole percentage (0–100) for the jam total.
+## At 75% completion, call [code]await Score.progress(arcade_name, 75)[/code].
 func progress(arcade_name: String, percent: int) -> Dictionary:
 	return await _request("/progress", {"name": arcade_name, "progress": percent})
 
 
-# Use whole points or counts, milliseconds for time, centimetres for distance,
-# and hundredths for percentage or currency. Range ±9007199254740991.
+## Returns the personal best after submitting [param value] (±9007199254740991).
+## Use whole points or counts, milliseconds for time, centimetres for distance,
+## and hundredths for percentage or currency.
 func highscore(arcade_name: String, value: int) -> Dictionary:
 	return await _request("/highscore", {"name": arcade_name, "value": value})
 
 
-# Define first_win in the dashboard before calling await Score.unlock(name, "first_win").
+## Unlocks an achievement once per player. Define the ID in the dashboard
+## before calling [code]await Score.unlock(arcade_name, "first_win")[/code].
 func unlock(arcade_name: String, achievement: String) -> Dictionary:
 	return await _request("/achievement", {"name": arcade_name, "achievement": achievement})
 
 
+## Lists this game's achievement IDs, names and descriptions.
 func achievements() -> Dictionary:
 	return await _request("/achievements")
 
 
+## Gets ranked personal bests. Skip [param offset] entries and request 1–100 per page.
 func leaderboard(limit: int = 25, offset: int = 0) -> Dictionary:
 	return await _request("/leaderboard?limit=%d&offset=%d" % [limit, offset])
 
@@ -99,10 +109,11 @@ func _request(path: String, data: Dictionary = {}) -> Dictionary:
 	return {"error": {"code": "network_error", "message": "Score is unreachable."}}
 
 
-# Ask for a name and whether the player has played this game before.
-# Show the text returned by await join_game(text, played_before).
-# On Cancel, close the prompt. For a different name, call join_game again.
-# Pass true for share only when the player agrees to share the existing results.
+# Optional name prompt for a menu script
+#
+# On submit, show the result of await join_game(text, played_before).
+# Call again for a different name. Set share only with the player's consent.
+# Cancel closes the prompt without submitting.
 #
 # func join_game(text: String, played_before: bool, share := false) -> String:
 # 	var player := await Score.player(text)

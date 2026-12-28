@@ -59,9 +59,9 @@
   <a
     class="button small"
     [href]="'/api/dashboard/games/' + game().id + '/clients/' + target()"
-    [attr.aria-label]="t().download + ' ' + filename()"
-    [title]="t().download + ' ' + filename()"
-    [download]="filename()"
+    [attr.aria-label]="t().download + ' ' + client().file"
+    [title]="t().download + ' ' + client().file"
+    [download]="client().file"
   >
     <svg
       aria-hidden="true"
@@ -76,12 +76,32 @@
     >
       <path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4" />
     </svg>
-    {{ filename() }}
+    {{ client().file }}
   </a>
 </div>
-<app-client-setup
-  class="small instructions"
-  aria-live="polite"
-  [target]="target()"
-  [apiBase]="apiBase()"
-/>
+@let info = copy();
+@let choice = target();
+<div class="instructions small" aria-live="polite">
+  <dl>
+    <dt>{{ choice === 'godot-gdscript' ? 'Autoload' : info.script }}</dt>
+    <dd><app-inline-code [text]="info[choice].location" /></dd>
+    <dt>{{ choice === 'python' ? info.variable : info.keyFile }}</dt>
+    <dd>
+      <code>{{ client().key }}</code>
+    </dd>
+    <dt>{{ info.web }}</dt>
+    <dd>{{ info[choice].browser || info.supported }}</dd>
+  </dl>
+  @if (choice !== 'python') {
+    <details>
+      <summary>{{ info.builds }}</summary>
+      <p>
+        <app-inline-code [text]="choice === 'unity-csharp' ? info.unityExport : info.godotExport" />
+      </p>
+      <p><app-inline-code [text]="info.override" /></p>
+    </details>
+  }
+  @if (apiBase()?.startsWith('http://')) {
+    <p class="muted">{{ info.local }}</p>
+  }
+</div>
