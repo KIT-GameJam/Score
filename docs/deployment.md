@@ -86,7 +86,7 @@ admin and key-authenticated games continue to work.
   `GET /v1/player?name=Alex` returns 401 with code `invalid_key`.
 - In a separate browser session, sign in through itch.io, register a test
   game and create a development key. Use the
-  [browser fixture](../integrations/README.md#https-and-itchio-release-check).
+  [browser fixture](../integrations/testing.md#https-and-itchio-release-check).
   Check that development results never appear on public pages. Revoke
   temporary keys after testing.
 - Follow the [Django deployment checklist](https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/).

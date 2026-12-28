@@ -1,6 +1,12 @@
 <div class="row split">
   <h2>{{ t().clients }}</h2>
-  <a routerLink="/docs/api" [state]="{ jamId: game().jam.id }" class="small">{{ t().apiDocs }}</a>
+  <a
+    routerLink="/docs/api"
+    [queryParams]="{ client: target() }"
+    [state]="{ jamId: game().jam.id }"
+    class="small"
+    >{{ t().apiDocs }}</a
+  >
 </div>
 <div role="radiogroup" [attr.aria-label]="t().engine" class="platforms">
   @for (platform of platforms; track platform.id) {
@@ -73,19 +79,9 @@
     {{ filename() }}
   </a>
 </div>
-<div class="small instructions" aria-live="polite">
-  <p>
-    @if (target() === 'godot-csharp' || target() === 'python') {
-      <strong>{{ t().native }}.</strong>
-    }
-    {{ t().setup[target()] }}
-    @if (engine() === 'godot') {
-      {{ t().godotKey }}
-    }
-  </p>
-  @if (engine() === 'godot') {
-    <p class="muted">{{ t().godotExport }}</p>
-  } @else if (engine() === 'unity') {
-    <p class="muted">{{ t().unityKey }}</p>
-  }
-</div>
+<app-client-setup
+  class="small instructions"
+  aria-live="polite"
+  [target]="target()"
+  [apiBase]="apiBase()"
+/>

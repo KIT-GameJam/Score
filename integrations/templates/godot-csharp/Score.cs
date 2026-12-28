@@ -1,21 +1,9 @@
 // SPDX-License-Identifier: MIT-0
-// Godot 4 .NET native builds. Copy Score.cs into the project. Set SCORE_API_KEY
-// in the environment or put the key alone in res://score.key. Ignore that file
-// in Git and include score.key in the export's non-resource filters if needed.
-//
-// try
-// {
-//     var player = await Score.Player("Alex");
-//     var name = player.GetProperty("name").GetString()!;
-//     // After the player accepts the name, choose any or all of these.
-//     await Score.Confirm(name);
-//     await Score.Progress(name, 75);
-//     await Score.Highscore(name, 83456);
-//     await Score.Unlock(name, "first_win");
-// }
-// catch (Score.Failure error) { Godot.GD.Print(error.Code); }
-//
-// @GUIDE@
+// Godot 4 .NET. Copy Score.cs into your project. This client cannot run in a browser.
+// Set SCORE_API_KEY to your development key before opening the editor.
+// For exports, put the key alone in res://score.key and add score.key to
+// the non-resource export filter. Keep it out of Git. Players can read exported keys.
+// See the name screen example at the end of this file.
 
 #nullable enable
 using System;
@@ -47,18 +35,27 @@ public static class Score
         }
     }
 
+    // Look up 3–32 ASCII letters or digits without recording play. Names come back uppercase.
+    // Catch Score.Failure on each call. On HTTP 429, error.RetryAfter gives the
+    // Retry-After delay in seconds. Let the player keep playing offline.
     public static Task<JsonElement> Player(string name) =>
         Send("/player?name=" + Uri.EscapeDataString(name));
 
+    // Optional. The first accepted result also confirms the name.
     public static Task<JsonElement> Confirm(string name) =>
         Send("/player/confirm", new { name });
 
+    // At 75% completion, use await Score.Progress(name, 75). Only the highest
+    // whole percentage (0–100) counts toward the jam total.
     public static Task<JsonElement> Progress(string name, int progress) =>
         Send("/progress", new { name, progress });
 
+    // Use whole points or counts, milliseconds for time, centimetres for distance,
+    // and hundredths for percentage or currency. Range ±9007199254740991.
     public static Task<JsonElement> Highscore(string name, long value) =>
         Send("/highscore", new { name, value });
 
+    // Define first_win in the dashboard before calling await Score.Unlock(name, "first_win").
     public static Task<JsonElement> Unlock(string name, string achievement) =>
         Send("/achievement", new { name, achievement });
 
@@ -116,3 +113,25 @@ public static class Score
         throw new Failure("network_error");
     }
 }
+
+// Ask for a name and whether the player has played this game before.
+// Show the text returned by await JoinGame(text, playedBefore).
+// On Cancel, close the prompt. For a different name, call JoinGame again.
+// Set share to true only when the player agrees to share the existing results.
+//
+// async System.Threading.Tasks.Task<string> JoinGame(string text, bool playedBefore, bool share = false)
+// {
+//     try
+//     {
+//         var player = await Score.Player(text);
+//         if (!playedBefore && !share && player.GetProperty("played_this_game").GetBoolean())
+//             return "Choose a different name or share the existing results.";
+//         var name = player.GetProperty("name").GetString()!;
+//         await Score.Confirm(name);
+//         return "Playing as " + name;
+//     }
+//     catch (Score.Failure error)
+//     {
+//         return error.Code == "invalid_input" ? "Use 3–32 ASCII letters or digits." : error.Code;
+//     }
+// }

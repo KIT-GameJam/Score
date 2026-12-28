@@ -1,19 +1,10 @@
 # SPDX-License-Identifier: MIT-0
-# Godot 4. Add Score.gd as an autoload named Score. Set SCORE_API_KEY in
-# the environment or put the key alone in res://score.key. Ignore this file
-# in Git. For web, include score.key in the export's non-resource filters.
-#
-# var player := await Score.player("Alex")
-# if player.has("error"):
-#     print(player.error.code)
-#     return
-# # After the player accepts the name, choose any or all of these.
-# await Score.confirm(player.name)
-# await Score.progress(player.name, 75)
-# await Score.highscore(player.name, 83456)
-# await Score.unlock(player.name, "first_win")
-#
-# @GUIDE@
+# Godot 4 GDScript. Add Score.gd as an autoload named Score.
+# Set SCORE_API_KEY to your development key before opening the editor.
+# For exports, put the key alone in res://score.key and add score.key to
+# the non-resource export filter. Browser builds need a reachable HTTPS API.
+# Keep score.key out of Git. Players can read keys in exported games.
+# See the name screen example at the end of this file.
 
 extends Node
 
@@ -23,22 +14,31 @@ const API_BASE := "@API_BASE@"
 var api_key := ""
 
 
+# Look up 3–32 ASCII letters or digits without recording play. Names come back uppercase.
+# Check result.has("error") after each await. On HTTP 429, result.error.retry_after
+# gives the Retry-After delay in seconds. Let the player keep playing offline.
 func player(arcade_name: String) -> Dictionary:
 	return await _request("/player?name=" + arcade_name.uri_encode())
 
 
+# Optional. The first accepted result also confirms the name.
 func confirm(arcade_name: String) -> Dictionary:
 	return await _request("/player/confirm", {"name": arcade_name})
 
 
+# At 75% completion, use await Score.progress(name, 75). Only the highest
+# whole percentage (0–100) counts toward the jam total.
 func progress(arcade_name: String, percent: int) -> Dictionary:
 	return await _request("/progress", {"name": arcade_name, "progress": percent})
 
 
+# Use whole points or counts, milliseconds for time, centimetres for distance,
+# and hundredths for percentage or currency. Range ±9007199254740991.
 func highscore(arcade_name: String, value: int) -> Dictionary:
 	return await _request("/highscore", {"name": arcade_name, "value": value})
 
 
+# Define first_win in the dashboard before calling await Score.unlock(name, "first_win").
 func unlock(arcade_name: String, achievement: String) -> Dictionary:
 	return await _request("/achievement", {"name": arcade_name, "achievement": achievement})
 
@@ -97,3 +97,20 @@ func _request(path: String, data: Dictionary = {}) -> Dictionary:
 		if attempt == 0:
 			await get_tree().create_timer(0.5, true, false, true).timeout
 	return {"error": {"code": "network_error", "message": "Score is unreachable."}}
+
+
+# Ask for a name and whether the player has played this game before.
+# Show the text returned by await join_game(text, played_before).
+# On Cancel, close the prompt. For a different name, call join_game again.
+# Pass true for share only when the player agrees to share the existing results.
+#
+# func join_game(text: String, played_before: bool, share := false) -> String:
+# 	var player := await Score.player(text)
+# 	if player.has("error"):
+# 		return player.error.message
+# 	if player.played_this_game and not played_before and not share:
+# 		return "Choose a different name or share the existing results."
+# 	var result := await Score.confirm(player.name)
+# 	if result.has("error"):
+# 		return result.error.message
+# 	return "Playing as " + result.name

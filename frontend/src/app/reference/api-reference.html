@@ -1,33 +1,84 @@
 @let t = text();
 @let common = i18n.t();
 @let lang = i18n.language();
+@let client = target();
 <div class="page-header">
-  <a class="back" [routerLink]="dashboardUrl">← {{ common.dashboard }}</a>
-  <h1>{{ t.title }}</h1>
-  <div class="row" role="status">
-    <strong>{{ t.base }}</strong>
-    @if (base.isLoading()) {
-      <span class="muted">{{ common.loading }}</span>
-    } @else if (base.hasValue() && base.value()) {
-      <code id="api-base">{{ base.value() }}</code>
-    } @else {
-      <span>{{ t.unavailable }}</span>
-      <button class="text-action" type="button" (click)="base.reload()">{{ common.retry }}</button>
+  <a class="back" [state]="{ client }" [routerLink]="dashboardUrl">← {{ common.dashboard }}</a>
+  <div class="row split">
+    <h1>{{ t.title }}</h1>
+    <div class="row" role="status">
+      <strong>{{ t.base }}</strong>
+      @if (base.isLoading()) {
+        <span class="muted">{{ common.loading }}</span>
+      } @else if (base.hasValue() && base.value()) {
+        <code id="api-base">{{ base.value() }}</code>
+      } @else {
+        <span>{{ t.unavailable }}</span>
+        <button class="text-action" type="button" (click)="base.reload()">
+          {{ common.retry }}
+        </button>
+      }
+    </div>
+  </div>
+</div>
+
+<section class="start">
+  <h2>{{ t.start }}</h2>
+  <nav [attr.aria-label]="t.language">
+    <a
+      routerLink="/docs/api"
+      [state]="{ jamId }"
+      [replaceUrl]="true"
+      [attr.aria-current]="client ? null : 'page'"
+      >cURL</a
+    >
+    @for (id of targets; track id) {
+      <a
+        routerLink="/docs/api"
+        [queryParams]="{ client: id }"
+        [state]="{ jamId }"
+        [replaceUrl]="true"
+        [attr.aria-current]="client === id ? 'page' : null"
+        >{{ clients[id].label }}</a
+      >
+    }
+  </nav>
+  <div class="quickstart">
+    <div class="stack">
+      <app-inline-code [text]="t.key(client ? clients[client].file : undefined)" />
+      @if (client) {
+        <app-client-setup [target]="client" [run]="t.run[client]" [apiBase]="origin()" />
+      } @else {
+        <app-inline-code [text]="t.shell" />
+      }
+    </div>
+    @if (sample(); as code) {
+      <div class="stack tight">
+        <div class="source">
+          <div class="row split">
+            <strong>{{ client ? clients[client].example : 'Bash' }}</strong>
+            <button type="button" class="text-action" aria-live="polite" (click)="copyCode(code)">
+              {{ clipboard() === 'copied' ? t.copied : t.copy }}
+            </button>
+          </div>
+          <pre><code>{{ code }}</code></pre>
+        </div>
+        @if (clipboard() === 'manual') {
+          <small role="status">{{ t.manual }}</small>
+        }
+        <app-inline-code [text]="client ? t.result : t.shellResult" />
+      </div>
     }
   </div>
-  <dl>
-    <dt><code>X-API-Key</code></dt>
-    <dd>{{ t.key }}</dd>
-    <dt><code>Content-Type: application/json</code></dt>
-    <dd>{{ t.json }}</dd>
-    <dt><code>name</code></dt>
-    <dd>{{ t.name }}</dd>
-  </dl>
-</div>
+</section>
 
 <section class="endpoints">
   <h2>{{ t.endpoints }}</h2>
-  <p class="muted small">{{ t.writes }}</p>
+  <div class="stack tight rules">
+    <app-inline-code [text]="t.auth" />
+    <app-inline-code [text]="t.json" />
+    <app-inline-code [text]="t.name" />
+  </div>
   @for (endpoint of endpoints; track endpoint.id) {
     <details [id]="endpoint.id">
       <summary>
@@ -37,16 +88,24 @@
         <span>{{ endpoint[lang].label }}</span>
       </summary>
       <div class="stack example">
-        <p>{{ endpoint[lang].help }}</p>
+        <app-inline-code [text]="endpoint[lang].help" />
         <div class="examples">
           <div class="stack tight">
             <h3>{{ t.request }}</h3>
             <code class="request-url"
-              >{{ endpoint.method }} {{ origin() }}{{ endpoint.path
-              }}{{ endpoint.method === 'GET' ? endpoint.input : '' }}</code
+              >{{ endpoint.method }} {{ origin() }}<wbr />{{ endpoint.path }}<wbr />{{
+                endpoint.method === 'GET' ? endpoint.input : ''
+              }}</code
             >
             @if (endpoint.method === 'POST') {
               <pre><code>{{ endpoint.input | json }}</code></pre>
+            }
+            @if (client) {
+              <h3>{{ clients[client].label }}</h3>
+              <pre class="call"><code>{{ clientCall(client, endpoint) }}</code></pre>
+            } @else if (origin()) {
+              <h3>cURL</h3>
+              <pre class="call"><code>{{ curl(endpoint, origin()) }}</code></pre>
             }
           </div>
           <div class="stack tight">
@@ -54,37 +113,52 @@
             <pre><code>{{ endpoint.response | json }}</code></pre>
           </div>
         </div>
+        <app-inline-code [text]="endpoint[lang].tip" />
       </div>
     </details>
   }
 </section>
 
-<div class="reference-lists">
-  <section id="units" class="stack">
-    <h2>{{ t.units }}</h2>
-    <p>{{ t.direction }}</p>
-    <ul class="list">
+<section id="units" class="stack">
+  <h2>{{ t.units }}</h2>
+  <app-inline-code [text]="t.direction" />
+  <table>
+    <thead>
+      <tr>
+        <th>{{ t.unit }}</th>
+        <th>{{ t.send }}</th>
+        <th>{{ t.display }}</th>
+        <th>{{ t.ranking }}</th>
+      </tr>
+    </thead>
+    <tbody>
       @for (unit of units; track unit) {
-        <li>
-          <code>{{ unit }}</code>
-          <span>{{ common.units[unit] }}</span>
-          <small>{{ common.directions[defaults[unit]] }}</small>
-        </li>
+        <tr>
+          <th scope="row">
+            {{ common.units[unit] }} <code>{{ unit }}</code>
+            <small>{{ common.directions[defaults[unit]] }}</small>
+          </th>
+          <td>{{ values[unit] }}</td>
+          <td>{{ i18n.score(values[unit], unit) }}</td>
+          <td>{{ common.directions[defaults[unit]] }}</td>
+        </tr>
       }
-    </ul>
-  </section>
-  <section id="errors" class="stack">
-    <h2>{{ t.errors }}</h2>
-    <p>{{ t.quota }}</p>
-    <ul class="list">
-      @for (error of errors; track error.code) {
-        <li>
-          <code>{{ error.code }}</code>
-          <span>{{ error[lang] }}</span>
-        </li>
-      }
-    </ul>
-    <p>{{ t.handling }}</p>
-    <pre><code>{{ errorExample | json }}</code></pre>
-  </section>
-</div>
+    </tbody>
+  </table>
+  <app-inline-code [text]="t.percentage" />
+  <small>{{ t.range }}</small>
+</section>
+
+<section id="errors" class="stack">
+  <h2>{{ t.errors }}</h2>
+  <p>{{ t.quota }}</p>
+  <app-inline-code [text]="t.handling(client ? errorFields[client].code : 'error.code')" />
+  <pre><code>{{ errorExample | json }}</code></pre>
+  <ul class="list">
+    @for (error of errors(); track error.code) {
+      <li>
+        <code>{{ error.code }}</code><app-inline-code [text]="error[lang]" />
+      </li>
+    }
+  </ul>
+</section>

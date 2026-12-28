@@ -96,4 +96,4 @@ The [browser smoke test](tests/browser/smoke.py) runs the production images
 and separate HTTPS origins for a sandboxed game and its parent page. It
 checks successful writes, readable failures, language switching, live
 updates, key display, resets and client downloads. Run the separate
-[integration checks](integrations/README.md) before release.
+[integration checks](integrations/testing.md) before release.

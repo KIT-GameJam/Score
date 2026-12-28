@@ -13,7 +13,7 @@ key selects. Never include it in a release or use a production key.
    mode, then repeat in a Web build served from another private HTTPS
    origin with that scene included. Use a fresh key and rebuild for each
    run. Enable the checkbox only after verifying the test setup.
-3. Use the [isolated quota setup](../README.md#checking-http-429) to leave
+3. Use the [isolated quota setup](../testing.md#checking-http-429) to leave
    three requests on this development key. Keep other traffic off the key.
 
 ## What to check

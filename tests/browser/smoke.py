@@ -217,18 +217,27 @@ def check_integrations(page, api, credential):
         assert marker in source
 
     download("Score.gd", "res://score.key", "extends Node")
+    expect(integration).to_contain_text("web and desktop")
+    expect(integration).to_contain_text("SCORE_API_KEY")
     integration.get_by_role("radio", name="C#").check()
     download("Score.cs", "Godot .NET", "Godot")
+    expect(integration).to_contain_text("doesn’t support web exports")
+    screenshot(page, "dashboard-godot-csharp")
     integration.locator(".platforms label").filter(has_text="Unity").click()
     expect(integration.get_by_role("radio", name="GDScript")).to_have_count(0)
     download("Score.cs", "Assets/Resources/score-key.txt", "UnityEngine")
     integration.get_by_role("radio", name="Unity").press("ArrowRight")
     expect(integration.get_by_role("radio", name="Python")).to_be_checked()
     download("score.py", "SCORE_API_KEY", "import asyncio")
+    expect(integration).to_contain_text("doesn’t run in a browser")
     dashboard = page.url
     integration.get_by_role("link", name="API documentation").click()
     expect(page.get_by_role("heading", name="Game API")).to_be_visible()
     expect(page.locator("#api-base")).to_have_text(api + "/v1")
+    expect(page.locator(".source pre")).to_contain_text(
+        'await score.progress("Alex", 75)'
+    )
+    expect(page.locator("#errors")).to_contain_text("error.retry_after")
     expect(page.locator(".endpoints details")).to_have_count(7)
     page.locator("#progress summary").click()
     expect(page.locator("#progress .request-url")).to_have_text(
@@ -236,16 +245,44 @@ def check_integrations(page, api, credential):
     )
     expect(page.locator("#progress pre").first).to_contain_text('"progress": 75')
     assert credential not in page.content()
+    screenshot(page, "docs-python")
     page.set_viewport_size({"width": 320, "height": 720})
     page.get_by_role("button", name="Deutsch").click()
     expect(page.get_by_role("heading", name="Spiel-API")).to_be_visible()
     expect(page.locator("#progress pre").first).to_be_visible()
+    expect(page.locator("#progress .call")).to_contain_text(
+        'await score.progress("Alex", 75)'
+    )
+    expect(page.locator("#units")).to_contain_text("01:23,456")
+    expect(page.locator("#units tbody th small").first).to_be_visible()
+    expect(page.locator(".source strong")).to_have_text("test_score.py")
+    assert page.locator(".source pre").evaluate(
+        "el => el.scrollWidth <= el.clientWidth"
+    )
+    screenshot(page, "docs-python-de")
+    for label, call in (
+        ("Godot · GDScript", "await Score.progress("),
+        ("Godot · C#", "await Score.Progress("),
+        ("Unity · C#", "StartCoroutine(Score.Progress("),
+        ("cURL", "curl -sS"),
+    ):
+        page.get_by_role("link", name=label, exact=True).click()
+        expect(page.locator("#progress .call")).to_contain_text(call)
+        assert page.locator(".source pre").evaluate(
+            "el => el.scrollWidth <= el.clientWidth"
+        )
+        assert page.evaluate(
+            "document.documentElement.scrollWidth <= window.innerWidth"
+        )
+    expect(page.locator("#progress .call")).to_contain_text(api + "/v1/progress")
+    page.get_by_role("link", name="Python", exact=True).click()
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     page.get_by_role("button", name="English").click()
     page.set_viewport_size({"width": 1280, "height": 900})
     page.locator("app-api-reference a.back").click()
     expect(page).to_have_url(dashboard)
     expect(page.get_by_role("heading", name="Skyline")).to_be_visible()
+    expect(integration.get_by_role("radio", name="Python")).to_be_checked()
 
 
 def check_site(page, port, seed):

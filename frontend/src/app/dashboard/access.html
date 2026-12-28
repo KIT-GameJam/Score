@@ -59,6 +59,6 @@
     <app-notice section="keys" />
   </section>
   <section class="stack">
-    <app-integration [game]="game()" />
+    <app-integration [game]="game()" [apiBase]="store.session()?.api_base_url" />
   </section>
 </div>

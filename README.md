@@ -1,20 +1,20 @@
 # Score · 0.1.0
 
 Score is the working title for an open-source game jam leaderboard service.
-Each game contributes up to 100 points to the jam standings. Players share
-arcade names across games and can see their progress, personal bests and
-achievements without registering.
+Players use the same arcade name across games in a jam. They can earn up
+to 100 points per game and see their progress, personal bests and
+achievements without registering. Developers sign in with itch.io.
+Organizers create jams and moderate results in Django admin.
 
-The [game API](docs/specs/04-game-api.md) accepts results from browser and
-native games. The English and German website shows live standings and
-per-jam player pages. Developers register games, manage keys and download
-engine clients in the dashboard. Organizers use Django admin.
+To add scores to a game, follow the
+[Godot, Unity or Python guide](integrations/README.md).
+The dashboard provides a single file for each engine and a game key.
+For other engines, see the [HTTP API](docs/specs/04-game-api.md).
 
 - [Concept](CONCEPT.md)
 - [Feature specifications and acceptance checks](docs/specs/README.md)
 - [Architecture](ARCHITECTURE.md)
 - [Linux deployment and itch.io setup](docs/deployment.md)
-- [Godot, Unity and Python integration guide](integrations/README.md)
 - [Contributing and required bot attribution](CONTRIBUTING.md)
 - [Implementation issues](https://github.com/KIT-GameJam/Score/issues)
 
@@ -71,8 +71,9 @@ to enable itch.io sign-in for developers.
 
 ### Try the API
 
-The [API reference](http://localhost:4200/docs/api) shows the configured
-base URL and examples for every game endpoint.
+Open the [API reference](http://localhost:4200/docs/api) and choose cURL,
+Godot, Unity or Python to send a test result. Each endpoint shows the
+request and the JSON you should get back.
 
 With a development key from the dashboard, skip to step 3. For backend-only
 development you can also create the registration and key through Django.
@@ -98,11 +99,15 @@ headers = {
 base = "http://api.localhost:8000/v1/"
 for path, body in [
     ("player?name=Alex", None),
-    ("progress", b'{"name":"Alex","progress":35}'),
+    ("progress", b'{"name":"Alex","progress":75}'),
 ]:
     with urlopen(Request(base + path, data=body, headers=headers), timeout=5) as reply:
         print(json.load(reply))
 ```
+
+For a new name, the first response has `played_this_game` set to `false`.
+The second shows `progress` at `75`. Run it again and the first response
+shows `played_this_game` set to `true`.
 
 If your operating system does not resolve `api.localhost`, map it to
 `127.0.0.1` for local development. Use HTTPS for deployed games.
@@ -133,7 +138,7 @@ type-checks and tests Angular, builds the website for Caddy and runs
 [Chromium checks](docs/specs/05-integrations.md#browser-checks) over local
 HTTPS with separate origins. It uses a standard Ubuntu runner without
 deployment credentials. Real itch.io and engine exports need the separate
-[release checks](integrations/README.md#https-and-itchio-release-check).
+[release checks](integrations/testing.md#https-and-itchio-release-check).
 
 The deployment check fails on warnings. HSTS applies to the configured
 hosts only. Revisit subdomain coverage and preload when the deployment
