@@ -98,12 +98,14 @@ describe('owner dashboard', () => {
     const title = page.querySelector<HTMLInputElement>('[name=title]')!;
     const unit = page.querySelector<HTMLSelectElement>('[name=unit]')!;
     const direction = page.querySelector<HTMLSelectElement>('[name=direction]')!;
+    expect(direction.selectedOptions[0]?.textContent).toBe('Higher is better');
     title.value = ' Time trial ';
     title.dispatchEvent(new Event('input'));
     unit.value = 'time_ms';
     unit.dispatchEvent(new Event('change'));
     await component.whenStable();
     expect(direction.value).toBe('lower');
+    expect(direction.selectedOptions[0]?.textContent).toBe('Lower is better');
     page.querySelector<HTMLButtonElement>('app-settings form button')!.click();
     const request = http.expectOne(url + '/settings');
     const settings = { title: 'Time trial', unit: 'time_ms', direction: 'lower' };
@@ -240,36 +242,103 @@ describe('owner dashboard', () => {
     expect(page.textContent).toContain('short');
   });
 
-  it('asks before resetting and always limits resets to development', async () => {
+  it.each([
+    ['Replace key', 'rotate'],
+    ['Revoke key', 'revoke'],
+  ])('keeps %s confirmation separate from test resets', async (label, action) => {
     await signIn();
-    const details = page.querySelector<HTMLDetailsElement>('app-access details')!;
-    expect(details.open).toBe(false);
-    details.querySelector('summary')!.click();
-    expect(details.open).toBe(true);
-    expect(details.textContent).toContain('production results stay unchanged');
-    expect(details.textContent).toContain('Players will count as new');
-    expect(details.textContent).toContain('Players keep their progress and unlocks');
-    const reset = details.querySelector('button')!;
+    const trigger = page.querySelector<HTMLButtonElement>(`[aria-label="${label} · Production"]`)!;
+    const open = async () => {
+      trigger.click();
+      await component.whenStable();
+      return document.querySelector<HTMLElement>('[role=dialog]')!;
+    };
+    const cancelled = await open();
+    expect(cancelled.textContent).toContain('Race · Spring · Production');
+    expect(cancelled.querySelector('[name=scope]')).toBeNull();
+    cancelled.querySelector<HTMLButtonElement>('[mat-dialog-close]')!.click();
+    await expect.poll(() => cancelled.isConnected).toBe(false);
+    http.expectNone(url + '/keys');
+
+    const confirmed = await open();
+    confirmed.querySelector<HTMLButtonElement>('.primary')!.click();
+    await expect.poll(() => confirmed.isConnected).toBe(false);
+    const request = http.expectOne({ method: 'POST', url: url + '/keys' });
+    expect(request.request.body).toEqual({ environment: 'production', action });
+    request.flush({ game, key: action === 'rotate' ? 'new-key' : null });
+    await component.whenStable();
+    if (action === 'rotate') {
+      const reveal = document.querySelector<HTMLElement>('[role=dialog]')!;
+      expect(reveal.querySelector('code')?.textContent).toBe('new-key');
+      reveal.querySelector<HTMLButtonElement>('[mat-dialog-close]')!.click();
+      await expect.poll(() => reveal.isConnected).toBe(false);
+    } else {
+      expect(page.textContent).toContain('Key revoked.');
+    }
+    http.expectNone(url + '/reset');
+  });
+
+  it('offers reset beside Development only and forgets a cancelled full reset', async () => {
+    await signIn();
+    const dev = page.querySelector('app-access .key:first-child')!;
+    const production = page.querySelector('app-access .key:last-child')!;
+    expect(dev.textContent).toContain('Development');
+    expect(dev.textContent).toContain('No active key');
+    expect(production.textContent).toContain('Production');
+    expect(production.textContent).not.toContain('Reset');
+    expect(page.querySelector('input[name=scope]')).toBeNull();
+    const reset = dev.querySelector<HTMLButtonElement>('[aria-haspopup=dialog]')!;
+    expect(reset.textContent?.trim()).toBe('Reset test results');
     reset.click();
     await component.whenStable();
     const prompt = document.querySelector<HTMLElement>('[role=dialog]')!;
-    expect(prompt.textContent).toContain('Race · Spring · Development');
-    expect(prompt.textContent).toContain('High scores only');
-    expect(prompt.getAttribute('aria-describedby')).toBe('action-target action-note');
+    expect(prompt.textContent).toContain('production results stay unchanged');
+    expect(prompt.textContent).toContain('Players count as new');
+    expect(prompt.textContent).toContain('Keep progress and unlocks');
+    expect(prompt.getAttribute('aria-describedby')).toBe('action-target action-note reset-undo');
     expect(prompt.querySelector('#action-target')?.textContent).toContain(
       'Race · Spring · Development',
     );
+    prompt.querySelector<HTMLInputElement>('[value=full]')!.click();
+    await component.whenStable();
     prompt.querySelector<HTMLButtonElement>('[mat-dialog-close]')!.click();
     await expect.poll(() => prompt.isConnected).toBe(false);
     http.expectNone(url + '/reset');
-    page.querySelector<HTMLInputElement>('[value=full]')!.click();
     reset.click();
     await component.whenStable();
-    document.querySelector<HTMLButtonElement>('[role=dialog] .primary')!.click();
+    const next = document.querySelector<HTMLElement>('[role=dialog]')!;
+    expect(next.querySelector<HTMLInputElement>('input:checked')?.value).toBe('highscore');
+    next.querySelector<HTMLButtonElement>('[mat-dialog-close]')!.click();
     await expect.poll(() => document.querySelector('[role=dialog]')).toBeNull();
-    const req = http.expectOne(url + '/reset');
-    expect(req.request.body).toEqual({ environment: 'development', scope: 'full' });
+    http.expectNone(url + '/reset');
+  });
+
+  it.each(['highscore', 'full'])('confirms a %s reset once for development', async (scope) => {
+    await signIn([
+      { ...game, keys: [{ environment: 'development', prefix: 'dev', active: true }] },
+    ]);
+    const reset = page.querySelector<HTMLButtonElement>('app-access [aria-haspopup=dialog]')!;
+    reset.click();
+    await component.whenStable();
+    const prompt = document.querySelector<HTMLElement>('[role=dialog]')!;
+    if (scope === 'full') prompt.querySelector<HTMLInputElement>('[value=full]')!.click();
+    await component.whenStable();
+    http.expectNone(url + '/reset');
+    prompt.querySelector<HTMLButtonElement>('.primary')!.click();
+    await expect.poll(() => prompt.isConnected).toBe(false);
+    const req = http.expectOne({ method: 'POST', url: url + '/reset' });
+    expect(req.request.body).toEqual({ environment: 'development', scope });
+    await component.whenStable();
+    expect(reset.getAttribute('aria-disabled')).toBe('true');
+    reset.click();
+    await component.whenStable();
+    expect(document.querySelector('[role=dialog]')).toBeNull();
     req.flush(game);
+    await component.whenStable();
+    expect(reset.getAttribute('aria-disabled')).toBe('false');
+    expect(reset.closest('li')?.querySelector('[role=status]')?.textContent).toContain(
+      'Test results reset.',
+    );
   });
 
   it('pairs each engine and language with its download and key location', async () => {

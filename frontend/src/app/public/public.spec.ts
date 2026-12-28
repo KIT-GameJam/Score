@@ -183,7 +183,7 @@ describe('public pages', () => {
       achievements: [{ ...badge, unlocks: 1, players: 4, rarity: 25 }],
     });
     expect(page().textContent).toContain('01:23.456');
-    expect(page().textContent).toContain('Time · Lowest score wins');
+    expect(page().textContent).toContain('Time · Lower is better');
     expect(page().textContent).not.toContain('Time (ms)');
     expect(page().querySelector('app-board tbody a')?.getAttribute('href')).toBe(
       '/jams/8/players/ALEX',
@@ -195,7 +195,7 @@ describe('public pages', () => {
     expect(page().textContent).toContain('ALEX');
     expect(page().textContent).toContain('Road star');
     expect(page().textContent).toContain('01:23,456');
-    expect(page().textContent).toContain('Niedrigster Wert gewinnt');
+    expect(page().textContent).toContain('Niedriger ist besser');
     expect(page().textContent).toContain('25\u00a0%');
   });
 

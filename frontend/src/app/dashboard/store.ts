@@ -11,13 +11,14 @@ import {
   JamList,
   JamPreview,
   OwnerGame,
+  ResetScope,
   Session,
 } from '../models';
 
 interface ChangeBody {
   settings: Omit<GameSettings, 'id'>;
   achievements: Achievement & { create: boolean };
-  reset: { environment: 'development'; scope: 'full' | 'highscore' };
+  reset: { environment: 'development'; scope: ResetScope };
 }
 
 type Section = 'load' | 'register' | 'keys' | 'logout' | keyof ChangeBody;

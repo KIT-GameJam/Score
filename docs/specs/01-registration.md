@@ -31,8 +31,10 @@ and two game keys using the same API.
 Keep the selected jam visible even when two games have the same title.
 Open the achievement form on demand, keep the draft after a validation
 error and return focus to the initiating button after saving or cancelling.
-Keep development reset options in a separate expandable section. Explain
-what each scope clears before confirmation. Clearing personal bests keeps
+Place **Reset test results** beside the development key, even when the key
+is inactive. Open a dialog naming the game, jam and environment. Explain
+both options and default to **High scores only** each time. Apply the
+selected reset only on confirmation. Clearing personal bests keeps
 progress, unlocks and participation. A full reset also clears these so
 players count as new to this game. Both preserve the game configuration,
 achievement definitions, keys and production data. See the

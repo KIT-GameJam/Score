@@ -9,6 +9,12 @@
       density: -1,
     )
   );
+  @include mat.dialog-overrides(
+    (
+      container-color: #fff,
+      container-shape: 8px,
+    )
+  );
 
   --ink: #242424;
   --muted: #606065;

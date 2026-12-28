@@ -67,10 +67,10 @@ Defer achievement points. Unlocks have no effect on standings.
 - [ ] Progress submissions of 20, 30, 30 and 10 leave progress at 30%. A second game at 80% brings the jam total to 110.
 - [ ] Reject negative progress, fractions and values above 100 without changing the existing value.
 - [ ] Concurrent updates of 45 and 70 from an initial 20 leave progress at 70%.
-- [ ] For submitted values 23, 17 and 21, the higher-wins board retains 23 and the lower-wins board retains 17.
+- [ ] For submitted values 23, 17 and 21, **Higher is better** retains 23 and **Lower is better** retains 17.
 - [ ] A direction override changes both comparison and display order. Adding a display unit requires no change to the comparison logic.
 - [ ] A repeated unlock counts once. Five unlocks among 20 confirmed names show 25%, independent of other games and environments.
-- [ ] Scores of 100, 90, 90 and 80 rank 1, 2, 2 and 4 when higher wins. Times of 10, 20, 20 and 30 receive those same ranks when lower wins.
+- [ ] With **Higher is better**, scores of 100, 90, 90 and 80 rank 1, 2, 2 and 4. With **Lower is better**, times of 10, 20, 20 and 30 receive those same ranks.
 - [ ] A fractional high score fails validation. An integer zero is distinct from a missing result.
 - [ ] Both integer endpoints are accepted. Values one unit outside the range fail before any results or participation are written.
 - [ ] Changing a populated board's unit or direction fails until reset. The reset preserves progress and unlocks.

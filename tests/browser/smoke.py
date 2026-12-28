@@ -117,9 +117,79 @@ def check_game(page, port, key, exhaust):
     print("Cross-origin lookup, confirmation, progress, errors and retries passed.")
 
 
-def screenshot(page, name):
+def screenshot(page, name, *, full_page=True):
     if directory := os.getenv("SCORE_TEST_SCREENSHOTS"):
-        page.screenshot(path=Path(directory) / f"{name}.png", full_page=True)
+        page.screenshot(path=Path(directory) / f"{name}.png", full_page=full_page)
+
+
+def check_test_reset(page, api, credential):
+    headers = {"X-API-Key": credential}
+    for path, data in [("progress", {"progress": 25}), ("highscore", {"value": 500})]:
+        reply = page.request.post(
+            f"{api}/v1/{path}", headers=headers, data={"name": "Tester", **data}
+        )
+        assert reply.ok
+
+    def player():
+        return page.request.get(api + "/v1/player?name=tester", headers=headers).json()
+
+    page.reload()
+    reset = page.get_by_role("button", name="Reset test results", exact=True)
+    expect(reset).to_have_count(1)
+    expect(page.locator('select[name="direction"] option:checked')).to_have_text(
+        "Lower is better"
+    )
+    expect(page.locator('select[name="direction"]')).to_be_disabled()
+    screenshot(page, "dashboard-development")
+
+    page.set_viewport_size({"width": 320, "height": 720})
+    page.get_by_role("button", name="Deutsch").click()
+    open_de = page.get_by_role("button", name="Testergebnisse zurücksetzen")
+    expect(open_de).to_be_visible()
+    heading = page.get_by_role("heading", name="Entwicklung", exact=True).bounding_box()
+    button = open_de.bounding_box()
+    assert heading and button
+    assert (
+        button["y"]
+        <= heading["y"] + heading["height"] / 2
+        <= button["y"] + button["height"]
+    )
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    screenshot(page, "dashboard-development-de")
+    open_de.click()
+    dialog = page.get_by_role("dialog")
+    high_scores = dialog.get_by_role("radio", name="Nur Rekorde")
+    expect(high_scores).to_be_checked()
+    expect(high_scores).to_be_focused()
+    page.keyboard.press("ArrowDown")
+    expect(dialog.get_by_role("radio", name="Alle Testergebnisse")).to_be_checked()
+    assert dialog.evaluate("d => d.scrollWidth <= d.clientWidth")
+    screenshot(page, "reset-de", full_page=False)
+    page.keyboard.press("Escape")
+    expect(open_de).to_be_focused()
+    assert player()["highscore"] == 500
+
+    page.set_viewport_size({"width": 1280, "height": 900})
+    page.get_by_role("button", name="English").click()
+    reset.click()
+    expect(dialog).to_contain_text("Skyline · Winter Jam · Development")
+    expect(dialog).to_contain_text("production results stay unchanged")
+    expect(dialog.get_by_role("radio", name="High scores only")).to_be_checked()
+    screenshot(page, "reset", full_page=False)
+    confirm = dialog.get_by_role("button", name="Reset", exact=True)
+    confirm.click()
+    expect(page.get_by_text("Test results reset.")).to_be_visible()
+    expect(reset).to_be_focused()
+    result = player()
+    assert result["highscore"] is None and result["progress"] == 25
+    assert result["played_this_game"] is True
+    expect(page.locator('select[name="direction"]')).to_be_enabled()
+    reset.click()
+    dialog.get_by_role("radio", name="All test results").check()
+    with page.expect_response("**/reset") as response:
+        confirm.click()
+    assert response.value.ok
+    assert player()["played_this_game"] is False
 
 
 def check_integrations(page, api, credential):
@@ -293,24 +363,7 @@ def check_site(page, port, seed):
     expect(page.locator('select[name="unit"]')).to_have_value("time_ms")
     expect(page.locator('select[name="direction"]')).to_have_value("lower")
     assert credential not in page.content()
-    response = page.request.post(
-        api + "/v1/progress",
-        headers={"X-API-Key": credential},
-        data={"name": "Tester", "progress": 25},
-    )
-    assert response.ok
-    page.get_by_text("Reset test results", exact=True).click()
-    expect(page.locator("app-access details")).to_contain_text(
-        "production results stay unchanged"
-    )
-    page.locator('input[value="full"]').check()
-    page.get_by_role("button", name="Reset", exact=True).click()
-    dialog.get_by_role("button", name="Reset", exact=True).click()
-    expect(page.get_by_text("Test results reset.")).to_be_visible()
-    result = page.request.get(
-        api + "/v1/player?name=tester", headers={"X-API-Key": credential}
-    )
-    assert result.json()["played_this_game"] is False
+    check_test_reset(page, api, credential)
     check_integrations(page, api, credential)
     page.get_by_role("button", name="Sign out").click()
     expect(page.locator("main")).to_contain_text("Sign-in is currently unavailable")

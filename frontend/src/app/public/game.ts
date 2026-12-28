@@ -13,9 +13,7 @@ import { Status } from './status';
       <div class="page-header">
         <a class="back" [routerLink]="['/jams', game.jam.id]">← {{ game.jam.name }}</a>
         <h1>{{ game.title }}</h1>
-        <p class="muted">
-          {{ t().scoreUnits[game.unit] }} · {{ game.direction === 'higher' ? t().high : t().low }}
-        </p>
+        <p class="muted">{{ t().scoreUnits[game.unit] }} · {{ t().directions[game.direction] }}</p>
       </div>
       <app-status [state]="feed()" />
       <div class="columns">

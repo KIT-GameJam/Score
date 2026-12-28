@@ -4,39 +4,55 @@
     <p class="muted small">{{ t().keyHint }}</p>
     <ul class="list">
       @for (key of keys(); track key.environment) {
-        <li class="key row split">
-          <div>
+        <li class="key">
+          <div class="row split key-heading">
             <h3>{{ t()[key.environment] }}</h3>
+            @if (key.environment === 'development') {
+              <button
+                type="button"
+                class="button small danger reset"
+                aria-haspopup="dialog"
+                [attr.aria-disabled]="store.busy()"
+                (click)="reset()"
+              >
+                {{ t().devReset }}
+              </button>
+            }
+          </div>
+          <div class="row split">
             @if (key.prefix) {
               <code>{{ key.prefix }}…</code>
             } @else {
               <small>{{ t().inactive }}</small>
             }
-          </div>
-          <div class="row">
-            <button
-              type="button"
-              class="button small"
-              [disabled]="store.busy()"
-              [attr.aria-label]="
-                (key.prefix ? t().rotate : t().generate) + ' · ' + t()[key.environment]
-              "
-              (click)="manageKey(key.environment, 'rotate', !!key.prefix)"
-            >
-              {{ key.prefix ? t().rotate : t().generate }}
-            </button>
-            @if (key.prefix) {
+            <div class="row">
               <button
                 type="button"
-                class="text-action"
+                class="button small"
                 [disabled]="store.busy()"
-                [attr.aria-label]="t().revoke + ' · ' + t()[key.environment]"
-                (click)="manageKey(key.environment, 'revoke', true)"
+                [attr.aria-label]="
+                  (key.prefix ? t().rotate : t().generate) + ' · ' + t()[key.environment]
+                "
+                (click)="manageKey(key.environment, 'rotate', !!key.prefix)"
               >
-                {{ t().revoke }}
+                {{ key.prefix ? t().rotate : t().generate }}
               </button>
-            }
+              @if (key.prefix) {
+                <button
+                  type="button"
+                  class="text-action"
+                  [disabled]="store.busy()"
+                  [attr.aria-label]="t().revoke + ' · ' + t()[key.environment]"
+                  (click)="manageKey(key.environment, 'revoke', true)"
+                >
+                  {{ t().revoke }}
+                </button>
+              }
+            </div>
           </div>
+          @if (key.environment === 'development') {
+            <app-notice section="reset" />
+          }
         </li>
       }
     </ul>
@@ -44,50 +60,5 @@
   </section>
   <section class="stack">
     <app-integration [game]="game()" />
-  </section>
-  <section class="stack">
-    <details>
-      <summary>{{ t().devReset }}</summary>
-      <div class="stack">
-        <p class="muted small">{{ t().resetTip }}</p>
-        <label class="scope">
-          <input
-            type="radio"
-            name="scope"
-            value="highscore"
-            [checked]="scope() === 'highscore'"
-            (change)="scope.set('highscore')"
-            [disabled]="store.busy()"
-          />
-          <span
-            >{{ t().highscoreOnly }}<small>{{ t().clearBoard }}</small></span
-          >
-        </label>
-        <label class="scope">
-          <input
-            type="radio"
-            name="scope"
-            value="full"
-            [checked]="scope() === 'full'"
-            (change)="scope.set('full')"
-            [disabled]="store.busy()"
-          />
-          <span
-            >{{ t().full }}<small>{{ t().clearFull }}</small></span
-          >
-        </label>
-        <div>
-          <button
-            type="button"
-            class="button danger"
-            [disabled]="store.busy()"
-            (click)="reset(scope())"
-          >
-            {{ t().reset }}
-          </button>
-        </div>
-      </div>
-    </details>
-    <app-notice section="reset" />
   </section>
 </div>

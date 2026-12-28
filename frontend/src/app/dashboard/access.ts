@@ -1,11 +1,11 @@
-import { Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LanguageService } from '../language';
 import { Environment, OwnerGame } from '../models';
 import { DashboardStore } from './store';
 import { Notice } from './notice';
-import { ActionDialog, DialogData } from './dialog';
+import { ActionDialog, DialogData, DialogResult } from './dialog';
 import { Integration } from './integration';
 
 @Component({
@@ -14,6 +14,8 @@ import { Integration } from './integration';
   templateUrl: './access.html',
   styles: `
     .key {
+      display: grid;
+      gap: 0.35rem;
       padding-block: 0.7rem;
     }
     .key:first-child {
@@ -23,33 +25,17 @@ import { Integration } from './integration';
       padding-bottom: 0;
     }
     .key .row {
-      gap: 0.6rem;
+      gap: 0.35rem 0.5rem;
     }
-    summary {
-      cursor: pointer;
-      font-weight: 600;
+    .key-heading {
+      flex-wrap: nowrap;
     }
-    details[open] summary {
-      margin-bottom: 0.85rem;
+    .key-heading h3 {
+      flex-shrink: 0;
     }
-    .scope {
-      display: flex;
-      align-items: start;
-      gap: 0.6rem;
-      font-size: 0.94rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .scope small {
-      display: block;
-      margin-top: 0.15rem;
-    }
-    .scope input {
-      width: 1rem;
-      height: 1rem;
-      flex: none;
-      margin: 0.2rem 0 0;
-      accent-color: var(--red);
+    .reset[aria-disabled='true'] {
+      cursor: default;
+      opacity: 0.65;
     }
   `,
 })
@@ -57,7 +43,6 @@ export class Access {
   readonly game = input.required<OwnerGame>();
   protected readonly t = inject(LanguageService).t;
   protected readonly store = inject(DashboardStore);
-  protected readonly scope = signal<'full' | 'highscore'>('highscore');
   private readonly gameLabel = computed(() => this.game().title + ' · ' + this.game().jam.name);
   private readonly dialog = inject(MatDialog);
   private readonly destroyRef = inject(DestroyRef);
@@ -77,6 +62,7 @@ export class Access {
     const update = () =>
       this.store.key(environment, action, (key) =>
         this.open({
+          kind: 'key',
           game: this.gameLabel(),
           environment,
           key,
@@ -91,35 +77,48 @@ export class Access {
     const label = action === 'rotate' ? t.rotate : t.revoke;
     this.open(
       {
+        kind: 'confirm',
         game: this.gameLabel(),
         environment,
         title: label,
         details: t.invalidate,
         confirm: label,
       },
-      update,
+      (result) => {
+        if (result === true) update();
+      },
     );
   }
 
-  protected reset(scope: 'full' | 'highscore'): void {
+  protected reset(): void {
+    // Keep focus on the trigger when the dialog closes while the request runs.
+    if (this.store.busy()) return;
     const t = this.t();
     this.open(
       {
+        kind: 'reset',
         game: this.gameLabel(),
         environment: 'development',
-        title: scope === 'full' ? t.full : t.highscoreOnly,
-        details: (scope === 'full' ? t.clearFull : t.clearBoard) + ' ' + t.resetUndo,
+        title: t.devReset,
+        details: t.resetTip,
         confirm: t.reset,
       },
-      () => this.store.change('reset', { environment: 'development', scope }),
+      (scope) => {
+        if (scope === 'highscore' || scope === 'full') {
+          this.store.change('reset', { environment: 'development', scope });
+        }
+      },
     );
   }
 
-  private open(data: DialogData, confirmed?: () => void): void {
-    const ref = this.dialog.open<ActionDialog, DialogData, boolean>(ActionDialog, {
+  private open(data: DialogData, onClose?: (result?: DialogResult) => void): void {
+    const ref = this.dialog.open<ActionDialog, DialogData, DialogResult>(ActionDialog, {
       data,
       ariaLabelledBy: 'action-title',
-      ariaDescribedBy: 'action-target action-note',
+      ariaDescribedBy:
+        data.kind === 'reset'
+          ? 'action-target action-note reset-undo'
+          : 'action-target action-note',
       width: '28rem',
       maxWidth: 'calc(100vw - 2rem)',
       enterAnimationDuration: 0,
@@ -129,9 +128,9 @@ export class Access {
     ref
       .afterClosed()
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((ok) => {
+      .subscribe((result) => {
         unregister();
-        if (ok === true) confirmed?.();
+        onClose?.(result);
       });
   }
 }

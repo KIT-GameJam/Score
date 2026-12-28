@@ -82,6 +82,7 @@ export interface Session {
 }
 
 export type Environment = 'development' | 'production';
+export type ResetScope = 'highscore' | 'full';
 
 export interface OwnerGame extends GameSettings {
   jam: Jam;
