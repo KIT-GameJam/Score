@@ -12,6 +12,7 @@ Under **Integration**, select your engine and download the file.
 | [Godot 4, GDScript](#godot-4) | `Score.gd` | `res://score.key` | Yes |
 | [Godot 4, C#](#godot-4) | `Score.cs` | `res://score.key` | No |
 | [Unity 6, C#](#unity-6) | `Score.cs` | `Assets/Resources/score-key.txt` | Yes |
+| [Unreal Engine 5.4+, C++](#unreal-engine-54) | `JamScore.h` | `Content/Score/score.key` | No |
 | [Python 3.10+](#python) | `score.py` | `SCORE_API_KEY` | No |
 
 ## Godot 4
@@ -78,6 +79,45 @@ StartCoroutine(Score.Progress("Alex", 75, result =>
 Web builds read the key from the file. The editor and desktop builds
 check `SCORE_API_KEY` first. If a key works in the editor but fails in
 the browser, check the file and rebuild.
+
+## Unreal Engine 5.4+
+
+Use an actor in your level with a C++ class. This client targets desktop builds.
+
+1. Copy `JamScore.h` beside the actor’s `.cpp` file. Add `#include "JamScore.h"`
+   below the actor’s own include.
+2. In your module’s `.Build.cs` constructor, add the two dependencies.
+
+   ```csharp
+   PrivateDependencyModuleNames.AddRange(new[] { "HTTP", "Json" });
+   ```
+
+3. Create `Content/Score/score.key` and paste just the development key into it.
+   The editor and desktop builds check `SCORE_API_KEY` first.
+4. Put the example after `Super::BeginPlay()` in `BeginPlay()`.
+   Rebuild the project, press **Play** and check the Output Log.
+
+```cpp
+FJamScore::Progress(TEXT("Alex"), 75, [](const FJamScore::FResult& Result)
+{
+    if (Result.IsOk())
+    {
+        UE_LOG(LogTemp, Display, TEXT("%d"), Result.Progress);
+    }
+    else
+    {
+        UE_LOG(LogTemp, Warning, TEXT("%s"), *Result.ErrorCode);
+    }
+});
+```
+
+When a callback needs an actor or widget, capture a `TWeakObjectPtr` and
+check it before use. The level may have changed while the request was in flight.
+
+For a packaged game, open **Project Settings → Packaging**. Under
+[Additional Non-Asset Directories to Package](https://dev.epicgames.com/documentation/unreal-engine/project-section-of-the-unreal-engine-project-settings),
+add `Score`. Unreal resolves the path relative to `Content`. Rebuild after
+changing the key file.
 
 ## Python
 
@@ -146,6 +186,7 @@ first one. For HTTP 429, wait for the delay in seconds before calling again.
 | Godot GDScript | `result.has("error")` | `result.error.retry_after` |
 | Godot C# | Catch `Score.Failure` | `error.RetryAfter` |
 | Unity | Check `result.ok` | `result.retryAfter` |
+| Unreal | Check `Result.IsOk()` and `Result.ErrorCode` | `Result.RetryAfter` |
 | Python | Catch `score.ScoreError` | `error.retry_after` |
 
 ## Publishing

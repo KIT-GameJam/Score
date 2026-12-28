@@ -5,7 +5,7 @@ import { copy } from './content';
 // A few token types cover the fixed examples. Keep whitespace and punctuation
 // as text so selecting the code is equivalent to using the copy button.
 const tokens =
-  /"[^"\n]*"|'[^'\n]*'|\b(?:async|await|extends|class|public|private|override|partial|func|def|try|except|catch|as|import|using|return|var|void|if|else|true|false|null)\b|\b\d+\b/g;
+  /"[^"\n]*"|'[^'\n]*'|\b(?:async|await|extends|class|public|private|override|partial|func|def|try|except|catch|as|import|using|return|var|void|if|else|true|false|null|const|static_cast|long)\b|\b\d+\b/g;
 
 function highlight(code: string) {
   const parts: { text: string; kind: string }[] = [];

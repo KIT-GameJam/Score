@@ -9,6 +9,7 @@ TARGETS = {
     "godot-gdscript": "Score.gd",
     "godot-csharp": "Score.cs",
     "unity-csharp": "Score.cs",
+    "unreal-cpp": "JamScore.h",
     "python": "score.py",
 }
 

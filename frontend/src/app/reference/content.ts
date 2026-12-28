@@ -14,20 +14,28 @@ const en = {
     'godot-gdscript': 'In Godot 4, add `Score.gd` as an autoload named `Score`.',
     'godot-csharp': 'Add `Score.cs` to your Godot 4 .NET project.',
     'unity-csharp': 'In Unity 6, put `Score.cs` in `Assets/`.',
+    'unreal-cpp':
+      'In an Unreal Engine 5.4+ C++ project, put `JamScore.h` beside the `.cpp` file of an actor in your level.',
     python: 'Put `score.py` beside your main script. Use Python 3.10 or later.',
   },
   saveKey: (file: string) => `Paste the development key into \`${file}\`.`,
   env: 'Set the environment variable `SCORE_API_KEY` to your development key.',
+  unrealModules:
+    'In your module’s `.Build.cs` file, add `"HTTP"` and `"Json"` to `PrivateDependencyModuleNames`.',
+  unrealInclude: 'Add `#include "JamScore.h"` above the methods in the actor’s `.cpp` file.',
   shell: 'Run `read -rs SCORE_API_KEY` in Bash. Paste your development key and press Enter.',
   run: {
     'godot-gdscript': 'Attach `ScoreTest.gd` to a node and run the scene.',
     'godot-csharp': 'Attach `ScoreTest.cs` to a node and run the scene.',
     'unity-csharp': 'Attach `ScoreTest.cs` to a GameObject and press Play.',
+    'unreal-cpp':
+      'Paste the example after `Super::BeginPlay()` in `BeginPlay()`. Rebuild and press Play.',
     python: 'Save the example beside `score.py` and run `python test_score.py`.',
   },
   output: 'Output for a new player',
   pythonWeb: 'This Python client doesn’t run in a browser.',
   godotWeb: 'Godot 4 can’t export C# games to the web.',
+  unrealWeb: 'This client supports desktop builds. It doesn’t run in a browser.',
   copy: 'Copy code',
   copied: 'Copied',
   manual: 'Select the code to copy it manually.',
@@ -70,21 +78,30 @@ const de: typeof en = {
     'godot-gdscript': 'Richte `Score.gd` in Godot 4 als Autoload namens `Score` ein.',
     'godot-csharp': 'Füge `Score.cs` in Godot 4 zu deinem .NET-Projekt hinzu.',
     'unity-csharp': 'Lege `Score.cs` in Unity 6 unter `Assets/` ab.',
+    'unreal-cpp':
+      'Lege `JamScore.h` in deinem C++-Projekt für Unreal Engine ab Version 5.4 neben die `.cpp`-Datei eines Actors aus deinem Level.',
     python: 'Lege `score.py` neben das Startskript. Verwende Python ab Version 3.10.',
   },
   saveKey: (file: string) => `Speichere den Entwicklungsschlüssel in \`${file}\`.`,
   env: 'Setze die Umgebungsvariable `SCORE_API_KEY` auf deinen Entwicklungsschlüssel.',
+  unrealModules:
+    'Ergänze in der `.Build.cs`-Datei deines Moduls die Liste `PrivateDependencyModuleNames` um `"HTTP"` und `"Json"`.',
+  unrealInclude:
+    'Füge in der `.cpp`-Datei des Actors vor den Methoden `#include "JamScore.h"` ein.',
   shell:
     'Gib in Bash `read -rs SCORE_API_KEY` ein. Füge den Entwicklungsschlüssel ein und drücke die Eingabetaste.',
   run: {
     'godot-gdscript': 'Hänge `ScoreTest.gd` an einen Node und starte die Szene.',
     'godot-csharp': 'Hänge `ScoreTest.cs` an einen Node und starte die Szene.',
     'unity-csharp': 'Füge `ScoreTest.cs` einem GameObject hinzu und drücke Play.',
+    'unreal-cpp':
+      'Füge das Beispiel in `BeginPlay()` direkt nach `Super::BeginPlay()` ein. Kompiliere das Projekt neu und klicke auf Play.',
     python: 'Speichere das Beispiel neben `score.py` und starte es mit `python test_score.py`.',
   },
   output: 'Ausgabe bei einem neuen Namen',
   pythonWeb: 'Dieser Python-Client läuft nicht im Browser.',
   godotWeb: 'Godot 4 unterstützt keinen Web-Export mit C#.',
+  unrealWeb: 'Dieser Client unterstützt Desktop-Builds. Er läuft nicht im Browser.',
   copy: 'Code kopieren',
   copied: 'Kopiert',
   manual: 'Markiere den Code und kopiere ihn von Hand.',
@@ -264,6 +281,7 @@ export const errorFields = {
   'godot-gdscript': { code: 'result.error.code', delay: 'result.error.retry_after' },
   'godot-csharp': { code: 'error.Code', delay: 'error.RetryAfter' },
   'unity-csharp': { code: 'result.error.code', delay: 'result.retryAfter' },
+  'unreal-cpp': { code: 'Result.ErrorCode', delay: 'Result.RetryAfter' },
   python: { code: 'error.code', delay: 'error.retry_after' },
 } satisfies Record<Client, { code: string; delay: string }>;
 

@@ -110,13 +110,14 @@ describe('Game API reference', () => {
       await visit('/docs/api?client=' + client);
       expect(page.querySelector('.source pre')!.textContent).toBe(sample);
       expect(page.querySelector('.source .keyword')).not.toBeNull();
-      const csharp = client.endsWith('csharp');
-      const prefix =
-        client === 'unity-csharp'
-          ? 'StartCoroutine(Score.'
-          : client === 'python'
-            ? 'await score.'
-            : 'await Score.';
+      const unreal = client === 'unreal-cpp';
+      const prefix = {
+        'godot-gdscript': 'await Score.',
+        'godot-csharp': 'await Score.',
+        'unity-csharp': 'StartCoroutine(Score.',
+        'unreal-cpp': 'FJamScore::',
+        python: 'await score.',
+      }[client];
       for (const id of [
         'player',
         'confirm',
@@ -128,14 +129,19 @@ describe('Game API reference', () => {
       ]) {
         await topic(id);
         const name = id === 'achievement' ? 'unlock' : id;
-        const method = csharp ? name[0]!.toUpperCase() + name.slice(1) : name;
+        const method =
+          unreal || client.endsWith('csharp') ? name[0]!.toUpperCase() + name.slice(1) : name;
         const call = page.querySelector('.call pre')!.textContent;
         expect(call).toContain(prefix + method + '(');
-        if (['player', 'achievements', 'leaderboard'].includes(id) && client !== 'unity-csharp')
+        if (['player', 'achievements', 'leaderboard'].includes(id) && prefix?.startsWith('await'))
           expect(call).toMatch(/result :?= await/);
-        if (id === 'highscore') expect(call).toContain('"Alex", 83456');
-        if (id === 'achievement') expect(call).toContain('"Alex", "first_win"');
-        if (id === 'achievements')
+        if (id === 'highscore')
+          expect(call).toContain(unreal ? 'TEXT("Alex"), 83456' : '"Alex", 83456');
+        if (id === 'achievement')
+          expect(call).toContain(
+            unreal ? 'TEXT("Alex"), TEXT("first_win")' : '"Alex", "first_win"',
+          );
+        if (id === 'achievements' && !unreal)
           expect(call).toContain(client === 'unity-csharp' ? 'Achievements(result =>' : '()');
         expect(page.querySelectorAll('.languages a[aria-current]')).toHaveLength(1);
         for (const link of page.querySelectorAll<HTMLAnchorElement>('.languages a')) {
@@ -143,6 +149,52 @@ describe('Game API reference', () => {
         }
       }
     }
+  });
+
+  it('explains the Unreal module, desktop packaging and callback results in both languages', async () => {
+    await loadSession();
+    await visit('/docs/api?client=unreal-cpp');
+    expect(page.querySelector('.languages [aria-current]')?.textContent).toBe('Unreal C++');
+    expect(page.querySelector('.source strong')?.textContent).toBe('BeginPlay()');
+    const setup = page.querySelector('.start')!;
+    expect(setup.textContent).toContain('desktop builds');
+    expect(setup.textContent).toContain('doesn’t run in a browser');
+    language.set('de');
+    fixture.detectChanges();
+    expect(setup.textContent).toContain('Kompiliere das Projekt neu');
+    expect(setup.textContent).toContain('läuft nicht im Browser');
+    for (const term of [
+      '.Build.cs',
+      '"HTTP"',
+      '"Json"',
+      'PrivateDependencyModuleNames',
+      '#include "JamScore.h"',
+      'Super::BeginPlay()',
+      'Content/Score/score.key',
+      'Additional Non-Asset Directories to Package',
+      'SCORE_API_KEY',
+    ])
+      expect(setup.textContent).toContain(term);
+    for (const [id, field] of [
+      ['player', 'Result.bPlayedThisGame'],
+      ['confirm', '*Result.Name'],
+      ['progress', 'Result.Progress'],
+      ['highscore', 'static_cast<long long>(Result.Highscore)'],
+      ['achievement', 'Result.bUnlocked'],
+      ['achievements', 'Result.Achievements.Num()'],
+      ['leaderboard', 'Result.Entries.Num()'],
+    ] as const) {
+      await topic(id);
+      const call = page.querySelector('.call pre')!.textContent;
+      expect(call).toContain('[](const FJamScore::FResult& Result)');
+      expect(call).toContain('if (Result.IsOk())');
+      expect(call).toContain(field);
+      expect(call).toContain('*Result.ErrorCode');
+      if (id === 'leaderboard') expect(call).toContain('Leaderboard([]');
+      if (id === 'progress') expect(call).toBe(samples['unreal-cpp']);
+    }
+    await topic('errors');
+    expect(page.querySelector('#errors')?.textContent).toContain('Result.ErrorCode');
   });
 
   it('supports direct links to units and errors and keeps their values localized', async () => {
@@ -161,6 +213,7 @@ describe('Game API reference', () => {
       ['godot-gdscript', 'result.error.retry_after'],
       ['godot-csharp', 'error.RetryAfter'],
       ['unity-csharp', 'result.retryAfter'],
+      ['unreal-cpp', 'Result.RetryAfter'],
       ['python', 'error.retry_after'],
     ] as const) {
       await visit('/docs/api?client=' + client + '#errors');

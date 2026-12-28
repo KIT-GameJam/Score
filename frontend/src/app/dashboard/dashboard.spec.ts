@@ -397,6 +397,15 @@ describe('owner dashboard', () => {
     expect(integration.querySelector('[name=godot]')).toBeNull();
     download('unity-csharp', 'Score.cs', 'Assets/Resources/score-key.txt');
     expect(integration.textContent).toContain('SCORE_API_KEY');
+    await select('unreal');
+    download('unreal-cpp', 'JamScore.h', 'Content/Score/score.key');
+    expect(integration.querySelector('dl')!.textContent).toContain('Not supported by this client');
+    expect(integration.textContent).toContain('UE 5.4+ · C++');
+    expect(integration.textContent).not.toContain('Assets/Resources');
+    expect(integration.querySelector('details')!.textContent).toContain(
+      'Additional Non-Asset Directories to Package',
+    );
+    expect(integration.querySelector('details')!.textContent).toContain('SCORE_API_KEY');
     await select('python');
     download('python', 'score.py', 'SCORE_API_KEY');
     expect(integration.querySelector('details')).toBeNull();
@@ -408,6 +417,10 @@ describe('owner dashboard', () => {
     download('godot-csharp', 'Score.cs', 'Godot-.NET');
     expect(integration.textContent).toContain('Web-Export');
     expect(integration.textContent).toContain('API-Dokumentation');
+    await select('unreal');
+    download('unreal-cpp', 'JamScore.h', 'neben der .cpp-Datei');
+    expect(integration.textContent).toContain('Vom Client nicht unterstützt');
+    expect(integration.textContent).toContain('SCORE_API_KEY Vorrang');
   });
 
   it('clears private data if the session expires mid-edit', async () => {
@@ -443,6 +456,10 @@ describe('jam-specific registration', () => {
 
   async function visit(path: string, games: OwnerGame[] | null) {
     await harness.navigateByUrl('/dashboard/jams/' + path);
+    await loadDashboard(games);
+  }
+
+  async function loadDashboard(games: OwnerGame[] | null) {
     http.expectOne('/api/session').flush({ ...session, user: games ? owner : null });
     http.expectOne('/api/jams').flush({
       jams: [
@@ -499,6 +516,29 @@ describe('jam-specific registration', () => {
     expect(page().querySelector('a[href="/dashboard"]')?.textContent).toContain('Switch game');
     expect(page().querySelector('.register')).toBeNull();
     http.expectNone('/api/dashboard/games');
+  });
+
+  it('returns from Unreal examples to the selected jam and header download', async () => {
+    const games = [game, { ...game, id: 12, jam: autumn }];
+    await visit('5', games);
+    page().querySelector<HTMLInputElement>('input[value="unreal"]')!.click();
+    await harness.fixture.whenStable();
+    page().querySelector<HTMLAnchorElement>('app-integration a[href^="/docs/api"]')!.click();
+    // The guide's httpResource keeps the fixture unstable until we answer /api/session.
+    await expect
+      .poll(() => page().querySelector('.source pre')?.textContent)
+      .toContain('FJamScore::Progress');
+    http.expectOne('/api/session').flush(session);
+    await harness.fixture.whenStable();
+    const back = page().querySelector<HTMLAnchorElement>('#api-topics .back')!;
+    expect(back.getAttribute('href')).toBe('/dashboard/jams/5');
+    back.click();
+    await harness.fixture.whenStable();
+    await loadDashboard(games);
+    expect(page().querySelector<HTMLInputElement>('input[value="unreal"]')!.checked).toBe(true);
+    expect(page().querySelector('a[download]')?.getAttribute('href')).toBe(
+      '/api/dashboard/games/12/clients/unreal-cpp',
+    );
   });
 
   it('keeps a submitted registration in its jam and drops the draft after leaving', async () => {

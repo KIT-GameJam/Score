@@ -2,7 +2,7 @@
 
 [Specifications](README.md) · [Game API](04-game-api.md)
 
-Choose Godot, Unity or Python in the dashboard. For Godot, select GDScript
+Choose Godot, Unity, Unreal or Python in the dashboard. For Godot, select GDScript
 or C#. The download beside the selection contains the versioned API address,
 request code, setup instructions and a short example in that language.
 The same file works with development and production keys.
@@ -15,17 +15,25 @@ can ship the file with a game without adding credits or a license notice.
 | Godot 4 GDScript | `Score.gd` | Web export with `score.key` in the non-resource file filter |
 | Godot 4 C# | `Score.cs` | No web export |
 | Unity 6 C# | `Score.cs` | Web build with `Assets/Resources/score-key.txt` |
+| Unreal Engine 5.4+ C++ | `JamScore.h` | Desktop builds only |
 | Python 3.10+ | `score.py` | Does not run in a browser |
 
-The dashboard lists the script location, key source and web support
+The dashboard lists the file location, key source and web support
 beside the download. Expand **Export settings** for the file filter and
 key precedence. **API documentation** opens the selected client's examples.
 The downloaded file includes setup notes and editor help for each method.
 
+The [Unreal client](../../integrations/README.md#unreal-engine-54) is a
+single header for a C++ game module with the `HTTP` and `Json` dependencies.
+It reads `SCORE_API_KEY` first, then `Content/Score/score.key`. A packaged
+game includes the `Score` directory. Each call returns its result through a
+callback. The player lookup distinguishes a missing score from a score
+of zero.
+
 ## Name prompt example
 
 Each file ends with a commented example using the client's own methods.
-Godot and Unity leave the controls to the game. The Python example runs
+Godot, Unity and Unreal leave the controls to the game. The Python example runs
 in a terminal.
 
 1. Look up the [arcade name](02-players.md) without recording a visit.
@@ -58,6 +66,7 @@ Bound retries, report failures and keep the game playable during outages.
 
 - [ ] Mouse and keyboard selections update the download, filename and key instructions together. The two C# downloads have different contents.
 - [ ] Each generated file contains the lookup and confirmation example and works with its documented configuration.
+- [ ] An Unreal C++ game can submit progress from the editor and a packaged desktop build with the environment variable unset.
 - [ ] The example suggests a different name on a mismatch and checks the replacement before confirming it.
 - [ ] Cancelling at the name prompt or after a collision warning records no participation.
 - [ ] A failed lookup is distinguishable from a successful lookup for an unused name.

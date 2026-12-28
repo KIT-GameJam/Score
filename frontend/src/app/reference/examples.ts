@@ -1,6 +1,6 @@
 import type { Client } from '../client-setup';
 import type { Unit } from '../models';
-import type { endpoints } from './content';
+import { endpoints } from './content';
 
 export const values: Record<Unit, number> = {
   points: 240,
@@ -12,6 +12,18 @@ export const values: Record<Unit, number> = {
   count: 12,
   currency: 399,
 };
+
+type Endpoint = (typeof endpoints)[number];
+
+const unrealOutput = {
+  player: 'TEXT("%d"), Result.bPlayedThisGame ? 1 : 0',
+  confirm: 'TEXT("%s"), *Result.Name',
+  progress: 'TEXT("%d"), Result.Progress',
+  highscore: 'TEXT("%lld"), static_cast<long long>(Result.Highscore)',
+  achievement: 'TEXT("%d"), Result.bUnlocked ? 1 : 0',
+  achievements: 'TEXT("%d"), Result.Achievements.Num()',
+  leaderboard: 'TEXT("%d"), Result.Entries.Num()',
+} as const;
 
 export const samples: Record<Client, string> = {
   'godot-gdscript': `extends Node
@@ -54,6 +66,10 @@ public class ScoreTest : MonoBehaviour
         else Debug.LogWarning(result.error.code);
     }
 }`,
+  'unreal-cpp': clientCall(
+    'unreal-cpp',
+    endpoints.find((op) => op.id === 'progress')!,
+  ),
   python: `import asyncio
 import score
 
@@ -65,8 +81,6 @@ try:
 except score.ScoreError as error:
     print(error.code)`,
 };
-
-type Endpoint = (typeof endpoints)[number];
 
 export function curl(endpoint: Endpoint, origin: string): string {
   const request = ['curl -sS', '-H "X-API-Key: $SCORE_API_KEY"'];
@@ -96,19 +110,34 @@ export function clientCall(target: Client, endpoint: Endpoint): string {
       : endpoint.id === 'player'
         ? ['"Alex"']
         : [];
-  const csharp = method[0]!.toUpperCase() + method.slice(1);
+  const pascal = method[0]!.toUpperCase() + method.slice(1);
   const read = endpoint.method === 'GET';
   switch (target) {
     case 'godot-gdscript':
       return `${read ? 'var result := ' : ''}await Score.${method}(${args.join(', ')})`;
     case 'godot-csharp':
-      return `${read ? 'var result = ' : ''}await Score.${csharp}(${args.join(', ')});`;
+      return `${read ? 'var result = ' : ''}await Score.${pascal}(${args.join(', ')});`;
     case 'unity-csharp':
-      return `StartCoroutine(Score.${csharp}(${[...args, 'result =>'].join(', ')}
+      return `StartCoroutine(Score.${pascal}(${[...args, 'result =>'].join(', ')}
 {
     if (result.ok) Debug.Log(result.${unityFields[endpoint.id]});
     else Debug.LogWarning(result.error.code);
 }));`;
+    case 'unreal-cpp': {
+      const inputs = args.map((arg) => (arg.startsWith('"') ? `TEXT(${arg})` : arg));
+      const callback = '[](const FJamScore::FResult& Result)';
+      return `FJamScore::${pascal}(${[...inputs, callback].join(', ')}
+{
+    if (Result.IsOk())
+    {
+        UE_LOG(LogTemp, Display, ${unrealOutput[endpoint.id]});
+    }
+    else
+    {
+        UE_LOG(LogTemp, Warning, TEXT("%s"), *Result.ErrorCode);
+    }
+});`;
+    }
     case 'python':
       return `${read ? 'result = ' : ''}await score.${method}(${args.join(', ')})`;
   }

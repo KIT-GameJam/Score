@@ -9,22 +9,22 @@
   >
 </div>
 <div role="radiogroup" [attr.aria-label]="t().engine" class="platforms">
-  @for (platform of platforms; track platform.id) {
+  @for (option of platforms; track option.id) {
     <label>
       <input
         type="radio"
         name="platform"
-        [value]="platform.id"
-        [checked]="engine() === platform.id"
-        (change)="engine.set(platform.id)"
+        [value]="option.id"
+        [checked]="platform() === option"
+        (change)="platform.set(option)"
       />
-      <img [src]="'icons/' + platform.icon + '.svg'" width="22" height="22" alt="" />
-      {{ platform.label }}
+      <img [src]="'icons/' + option.icon + '.svg'" width="22" height="22" alt="" />
+      {{ option.label }}
     </label>
   }
 </div>
 <div class="row split download">
-  @switch (engine()) {
+  @switch (platform().id) {
     @case ('godot') {
       <div role="radiogroup" class="row languages" [attr.aria-label]="t().clientLanguage">
         <label>
@@ -51,6 +51,9 @@
     }
     @case ('unity') {
       <span>Unity 6 · C#</span>
+    }
+    @case ('unreal') {
+      <span>UE 5.4+ · C++</span>
     }
     @case ('python') {
       <span>Python 3.10+</span>
@@ -83,7 +86,19 @@
 @let choice = target();
 <div class="instructions small" aria-live="polite">
   <dl>
-    <dt>{{ choice === 'godot-gdscript' ? 'Autoload' : info.script }}</dt>
+    <dt>
+      @switch (choice) {
+        @case ('godot-gdscript') {
+          Autoload
+        }
+        @case ('unreal-cpp') {
+          Header
+        }
+        @default {
+          {{ info.script }}
+        }
+      }
+    </dt>
     <dd><app-inline-code [text]="info[choice].location" /></dd>
     <dt>{{ choice === 'python' ? info.variable : info.keyFile }}</dt>
     <dd>
@@ -96,7 +111,7 @@
     <details>
       <summary>{{ info.builds }}</summary>
       <p>
-        <app-inline-code [text]="choice === 'unity-csharp' ? info.unityExport : info.godotExport" />
+        <app-inline-code [text]="info[clients[choice].packaging]" />
       </p>
       <p><app-inline-code [text]="info.override" /></p>
     </details>

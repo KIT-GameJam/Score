@@ -6,18 +6,28 @@ export const clients = {
     file: 'Score.gd',
     example: 'ScoreTest.gd',
     key: 'res://score.key',
+    packaging: 'godotExport',
   },
   'godot-csharp': {
     label: 'Godot C#',
     file: 'Score.cs',
     example: 'ScoreTest.cs',
     key: 'res://score.key',
+    packaging: 'godotExport',
   },
   'unity-csharp': {
     label: 'Unity C#',
     file: 'Score.cs',
     example: 'Assets/ScoreTest.cs',
     key: 'Assets/Resources/score-key.txt',
+    packaging: 'unityExport',
+  },
+  'unreal-cpp': {
+    label: 'Unreal C++',
+    file: 'JamScore.h',
+    example: 'BeginPlay()',
+    key: 'Content/Score/score.key',
+    packaging: 'unrealExport',
   },
   python: { label: 'Python', file: 'score.py', example: 'test_score.py', key: 'SCORE_API_KEY' },
 } as const;
@@ -33,6 +43,8 @@ const en = {
   override: 'The editor and desktop builds check `SCORE_API_KEY` first.',
   godotExport: 'In Export → Resources, add `score.key` to the filter for non-resource files.',
   unityExport: 'Web builds use the key file. Rebuild the game after changing it.',
+  unrealExport:
+    'Under Project Settings → Packaging → Additional Non-Asset Directories to Package, add `Score` (relative to `Content`).',
   local: 'This file uses localhost. For release, get a copy from the jam’s HTTPS site.',
   'godot-gdscript': { location: '`Score.gd` as `Score`', browser: '' },
   'godot-csharp': {
@@ -40,6 +52,10 @@ const en = {
     browser: 'Unavailable in Godot 4 with C#',
   },
   'unity-csharp': { location: '`Assets/Score.cs`', browser: '' },
+  'unreal-cpp': {
+    location: '`JamScore.h` beside your actor’s `.cpp` file',
+    browser: 'Not supported by this client',
+  },
   python: {
     location: '`score.py` beside your main script',
     browser: 'Not supported by this client',
@@ -58,6 +74,8 @@ const de: typeof en = {
     'Trage `score.key` unter Export → Ressourcen in den Filter für Nicht-Ressourcen ein.',
   unityExport:
     'Im Browser liest das Spiel die Schlüsseldatei. Erstelle das Spiel nach einem Schlüsselwechsel neu.',
+  unrealExport:
+    'Trage unter Project Settings → Packaging → Additional Non-Asset Directories to Package den Ordner `Score` ein (relativ zu `Content`).',
   local:
     'Diese Datei nutzt localhost. Lade sie vor der Veröffentlichung von der HTTPS-Seite des Jams herunter.',
   'godot-gdscript': { location: '`Score.gd` als `Score`', browser: '' },
@@ -66,6 +84,10 @@ const de: typeof en = {
     browser: 'In Godot 4 mit C# nicht verfügbar',
   },
   'unity-csharp': { location: '`Assets/Score.cs`', browser: '' },
+  'unreal-cpp': {
+    location: '`JamScore.h` neben der `.cpp`-Datei deines Actors',
+    browser: 'Vom Client nicht unterstützt',
+  },
   python: {
     location: '`score.py` neben dem Startskript',
     browser: 'Vom Client nicht unterstützt',
