@@ -17,11 +17,14 @@ grants access to that account. The profile request is the only itch.io
 API access required. Keep the optional numeric jam ID with the server-side
 sign-in attempt. A matching cancellation or failure lets the developer
 retry for the same jam. The callback never accepts a destination URL.
+After fetching the profile, check that the attempt is still current.
+Only one callback may complete a given attempt.
 
 Opening the dashboard directly shows a list of jams for a new owner,
 opens a single owned game or lists multiple games alongside their jams.
-Changing jam starts a fresh form. A missing jam cannot select another
-jam or game automatically. A removed game reserves its owner's slot
+Changing jam starts a fresh form. Match the exact jam ID in the path and
+reject matrix parameters on dashboard routes. A missing jam cannot select
+another jam or game automatically. A removed game reserves its owner's slot
 until restored. Hide its details and disable registration for that owner.
 
 The dashboard lets owners configure their game, achievements, high-score
@@ -54,6 +57,10 @@ The key selects the game and environment. A game key never grants dashboard
 permissions. Display each randomly generated key once at creation. Store
 only a hash and non-secret metadata. Later views show the environment,
 status and a short identifying prefix. A lost key must be replaced.
+Creating a key fails if one already exists, even when another tab created
+it after the page loaded. Replacing an active key requires confirmation.
+Keep the dashboard open until a pending write returns so a newly issued
+key can be shown to its owner.
 
 ## Acceptance checks
 

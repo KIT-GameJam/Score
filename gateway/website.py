@@ -85,7 +85,7 @@ class Definition(Input):
 
 class KeyChange(Input):
     environment: Literal["development", "production"]
-    action: Literal["rotate", "revoke"]
+    action: Literal["create", "rotate", "revoke"]
 
 
 class Reset(Input):
@@ -177,11 +177,13 @@ def define(request, game_id: int, data: Definition):
 @api.post("/dashboard/games/{game_id}/keys")
 def keys(request, game_id: int, data: KeyChange):
     game = owned(request, game_id)
-    if data.action == "rotate":
-        key = services.rotate_key(request.auth, game, data.environment)
-    else:
+    if data.action == "revoke":
         services.revoke_key(request.auth, game, data.environment)
         key = None
+    else:
+        key = services.rotate_key(
+            request.auth, game, data.environment, replace=data.action == "rotate"
+        )
     return {"game": refreshed(request, game), "key": key}
 
 

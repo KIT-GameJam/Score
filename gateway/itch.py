@@ -6,12 +6,15 @@ import json
 import re
 import secrets
 import time
+from contextlib import contextmanager
 from http.client import HTTPException, HTTPSConnection
 from urllib.parse import urlencode
 
 from django.conf import settings
 from django.contrib.auth import login
 from django.contrib.auth.hashers import make_password
+from django.contrib.sessions.models import Session
+from django.db import transaction
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils.crypto import constant_time_compare
@@ -22,6 +25,30 @@ from jams.models import User
 
 FAILED = "/dashboard?error=login_failed"
 SESSION_KEY = "itch_login"
+
+
+@contextmanager
+def _login_session(request):
+    """Serialize login attempts and callbacks on the existing database session."""
+    original = request.session
+    key = original.session_key
+    if not key:
+        yield original
+        return
+    with transaction.atomic():
+        Session.objects.select_for_update().filter(pk=key).exists()
+        # Discard any session snapshot cached before the provider round trip.
+        current = type(original)(session_key=key)
+        request.session = current
+        yield current
+        if not current.modified:
+            # A stale callback must not expire another tab's session cookie.
+            request.session = original
+        elif current.session_key == key:
+            # Save in-place changes under the lock. A later middleware save
+            # could overwrite the next attempt. Django handles new cookies.
+            current.save()
+            current.modified = False
 
 
 @require_GET
@@ -43,13 +70,14 @@ def start(request):
     challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
     callback = request.build_absolute_uri(reverse("itch-callback"))
     state = secrets.token_urlsafe(32)
-    request.session[SESSION_KEY] = {
-        "state": state,
-        "verifier": verifier,
-        "callback": callback,
-        "jam_id": jam_id,
-        "expires": time.time() + 600,
-    }
+    with _login_session(request) as session:
+        session[SESSION_KEY] = {
+            "state": state,
+            "verifier": verifier,
+            "callback": callback,
+            "jam_id": jam_id,
+            "expires": time.time() + 600,
+        }
     query = urlencode(
         {
             "client_id": settings.ITCH_CLIENT_ID,
@@ -117,25 +145,40 @@ def callback(request):
     states = request.GET.getlist("state")
     if len(states) != 1 or not constant_time_compare(attempt["state"], states[0]):
         return redirect(FAILED)
-    # A stale callback from another tab must not cancel the current login.
-    del request.session[SESSION_KEY]
     jam_id = attempt.get("jam_id")
     dashboard = f"/dashboard/jams/{jam_id}" if jam_id is not None else "/dashboard"
     failed = f"{dashboard}?error=login_failed"
-    if attempt["expires"] <= time.time():
-        return redirect(failed)
     codes = request.GET.getlist("code")
     errors = request.GET.getlist("error")
-    if errors == ["access_denied"] and not codes:
-        return redirect(f"{dashboard}?error=login_cancelled")
-    if not settings.ITCH_CLIENT_ID or errors or len(codes) != 1 or not codes[0]:
-        return redirect(failed)
+    profile = None
+    if (
+        attempt["expires"] > time.time()
+        and settings.ITCH_CLIENT_ID
+        and not errors
+        and len(codes) == 1
+        and codes[0]
+    ):
+        try:
+            profile = _profile(codes[0], attempt)
+        except OSError, HTTPException, ValueError, TypeError, KeyError:
+            pass
 
-    try:
-        user_id, username = _profile(codes[0], attempt)
-    except OSError, HTTPException, ValueError, TypeError, KeyError:
-        return redirect(failed)
+    # Never hold a session lock during a call to itch.io. Recheck and consume
+    # the attempt together with login, which can rotate the session key.
+    with _login_session(request) as session:
+        if session.get(SESSION_KEY) != attempt:
+            return redirect(FAILED)
+        del session[SESSION_KEY]
+        if attempt["expires"] <= time.time():
+            return redirect(failed)
+        if errors == ["access_denied"] and not codes:
+            return redirect(f"{dashboard}?error=login_cancelled")
+        if profile is None or not _sign_in(request, *profile):
+            return redirect(failed)
+        return redirect(dashboard)
 
+
+def _sign_in(request, user_id, username):
     # Never match a local administrator (or a previous username) by name.
     user, created = User.objects.get_or_create(
         itch_id=user_id,
@@ -146,9 +189,9 @@ def callback(request):
         },
     )
     if not user.is_active:
-        return redirect(failed)
+        return False
     if not created and user.itch_username != username:
         user.itch_username = username
         user.save(update_fields=["itch_username"])
     login(request, user)
-    return redirect(dashboard)
+    return True

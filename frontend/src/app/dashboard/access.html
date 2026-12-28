@@ -33,7 +33,7 @@
                 [attr.aria-label]="
                   (key.prefix ? t().rotate : t().generate) + ' · ' + t()[key.environment]
                 "
-                (click)="manageKey(key.environment, 'rotate', !!key.prefix)"
+                (click)="manageKey(key.environment, key.prefix ? 'rotate' : 'create')"
               >
                 {{ key.prefix ? t().rotate : t().generate }}
               </button>
@@ -43,7 +43,7 @@
                   class="text-action"
                   [disabled]="store.busy()"
                   [attr.aria-label]="t().revoke + ' · ' + t()[key.environment]"
-                  (click)="manageKey(key.environment, 'revoke', true)"
+                  (click)="manageKey(key.environment, 'revoke')"
                 >
                   {{ t().revoke }}
                 </button>

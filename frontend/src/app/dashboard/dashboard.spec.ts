@@ -1,5 +1,6 @@
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { appConfig } from '../app.config';
@@ -227,7 +228,7 @@ describe('owner dashboard', () => {
     await signIn();
     page.querySelector<HTMLButtonElement>('[aria-label="Create key · Development"]')!.click();
     const req = http.expectOne(url + '/keys');
-    expect(req.request.body).toEqual({ environment: 'development', action: 'rotate' });
+    expect(req.request.body).toEqual({ environment: 'development', action: 'create' });
     req.flush({
       game: { ...game, keys: [{ environment: 'development', prefix: 'short', active: true }] },
       key: 'single-display-value',
@@ -240,6 +241,18 @@ describe('owner dashboard', () => {
     await expect.poll(() => dialog.isConnected).toBe(false);
     expect(document.body.textContent).not.toContain('single-display-value');
     expect(page.textContent).toContain('short');
+  });
+
+  it('does not retry a stale create as a replacement', async () => {
+    await signIn();
+    page.querySelector<HTMLButtonElement>('[aria-label="Create key · Development"]')!.click();
+    const req = http.expectOne(url + '/keys');
+    expect(req.request.body.action).toBe('create');
+    req.flush({ error: { code: 'key_exists' } }, { status: 400, statusText: 'Bad request' });
+    await component.whenStable();
+    expect(page.querySelector('[role=alert]')?.textContent).toContain('A key already exists');
+    expect(document.querySelector('[role=dialog]')).toBeNull();
+    http.expectNone(url + '/keys');
   });
 
   it.each([
@@ -477,7 +490,7 @@ describe('jam-specific registration', () => {
     http.expectNone('/api/dashboard/games');
   });
 
-  it('drops drafts and cancelled requests when changing between jam links', async () => {
+  it('keeps a submitted registration in its jam and drops the draft after leaving', async () => {
     await visit('5', []);
     const title = page().querySelector<HTMLInputElement>('input[name=title]')!;
     title.value = 'Do not reuse';
@@ -485,11 +498,58 @@ describe('jam-specific registration', () => {
     await harness.fixture.whenStable();
     page().querySelector<HTMLButtonElement>('form button')!.click();
     const registration = http.expectOne('/api/dashboard/games');
+    await harness.fixture.whenStable();
+    expect(page().querySelector('form a')?.hasAttribute('href')).toBe(false);
+    expect(await TestBed.inject(Router).navigateByUrl('/dashboard/jams/2')).toBe(false);
+    expect(registration.cancelled).toBe(false);
+    registration.flush(
+      { error: { code: 'invalid_input' } },
+      { status: 400, statusText: 'Invalid' },
+    );
+    await harness.fixture.whenStable();
+    expect(page().querySelector('form a')?.getAttribute('href')).toBe('/jams/5');
     await visit('2', []);
-    expect(registration.cancelled).toBe(true);
     expect(page().querySelector<HTMLInputElement>('input[name=title]')?.value).toBe('');
     expect(page().querySelector('h1')?.textContent).toContain('Spring');
   });
+
+  it('keeps a key response on screen when navigating away during issuance', async () => {
+    const router = TestBed.inject(Router);
+    await visit('2', [game]);
+    page().querySelector<HTMLButtonElement>('[aria-label="Create key · Development"]')!.click();
+    const request = http.expectOne(url + '/keys');
+    expect(await router.navigateByUrl('/docs/api')).toBe(false);
+    expect(await router.navigateByUrl('/dashboard')).toBe(false);
+    expect(await router.navigateByUrl('/dashboard/jams/5')).toBe(false);
+    const unloading = () => window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    expect(unloading()).toBe(false);
+    expect(request.cancelled).toBe(false);
+    request.flush({ game, key: 'one-time-key' });
+    await harness.fixture.whenStable();
+    const dialog = document.querySelector<HTMLElement>('[role=dialog]')!;
+    expect(dialog.querySelector('code')?.textContent).toBe('one-time-key');
+    dialog.querySelector<HTMLButtonElement>('[mat-dialog-close]')!.click();
+    await expect.poll(() => dialog.isConnected).toBe(false);
+    expect(unloading()).toBe(true);
+    await visit('5', [game]);
+    expect(page().textContent).not.toContain('one-time-key');
+  });
+
+  it('allows leaving while the dashboard is only reading', async () => {
+    await harness.navigateByUrl('/dashboard/jams/2');
+    const read = http.expectOne('/api/session');
+    await visit('5', []);
+    expect(read.cancelled).toBe(true);
+  });
+
+  it.each(['/dashboard/jams/42;jam=5', '/dashboard;jam=5'])(
+    'rejects a jam override in %s',
+    async (path) => {
+      await harness.navigateByUrl(path);
+      expect(page().querySelector('h1')?.textContent).toContain('unavailable');
+      http.expectNone('/api/session');
+    },
+  );
 
   it.each(['42', '05', '0', 'invalid', '6'])(
     'never falls back to another jam for %s',

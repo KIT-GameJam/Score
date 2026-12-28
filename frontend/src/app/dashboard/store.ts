@@ -10,6 +10,7 @@ import {
   GameSettings,
   JamList,
   JamPreview,
+  KeyAction,
   OwnerGame,
   ResetScope,
   Session,
@@ -47,7 +48,9 @@ export class DashboardStore {
   readonly jams = signal<JamPreview[]>([]);
   readonly jamId = inject(ActivatedRoute).snapshot.paramMap.get('jam');
   readonly session = signal<Session | null>(null);
-  readonly busy = signal(false);
+  private readonly pending = signal<Section | null>(null);
+  readonly busy = computed(() => this.pending() !== null);
+  readonly saving = computed(() => this.busy() && this.pending() !== 'load');
   readonly notice = signal<Notice | null>(null);
 
   readonly owned = this.games.asReadonly();
@@ -119,7 +122,7 @@ export class DashboardStore {
     });
   }
 
-  key(environment: Environment, action: 'rotate' | 'revoke', reveal: (key: string) => void): void {
+  key(environment: Environment, action: KeyAction, reveal: (key: string) => void): void {
     const game = this.current();
     if (!game) return;
     const url = '/api/dashboard/games/' + game.id + '/keys';
@@ -140,12 +143,12 @@ export class DashboardStore {
 
   private run<T>(section: Section, request: Observable<T>, onSuccess: (value: T) => void): void {
     if (this.busy()) return;
-    this.busy.set(true);
+    this.pending.set(section);
     this.notice.set(null);
     request
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.busy.set(false)),
+        finalize(() => this.pending.set(null)),
       )
       .subscribe({
         next: onSuccess,

@@ -104,7 +104,7 @@ class DashboardTests(WebsiteCase):
 
     def test_one_time_keys_revocation_and_rotation(self):
         self.login(self.owner)
-        body = {"action": "rotate", "environment": DEV}
+        body = {"action": "create", "environment": DEV}
         response = self.post(self.root + "/keys", body)
         self.assertIn("no-store", response["Cache-Control"])
         key = response.json()["key"]
@@ -116,13 +116,25 @@ class DashboardTests(WebsiteCase):
         self.assertNotContains(dashboard, key)
         self.assertNotContains(dashboard, GameKey.objects.get().digest)
         self.assertContains(dashboard, key[:8])
-        replacement = self.post(self.root + "/keys", body).json()["key"]
+        rotated = self.post(self.root + "/keys", {**body, "action": "rotate"})
+        replacement = rotated.json()["key"]
         self.assertIsNone(services.resolve_key(key))
         self.assertIsNotNone(services.resolve_key(replacement))
         revoked = self.post(self.root + "/keys", {**body, "action": "revoke"}).json()
         self.assertIsNone(revoked["key"])
         self.assertFalse(revoked["game"]["keys"])
         self.assertIsNone(services.resolve_key(replacement))
+
+    def test_stale_create_does_not_replace_an_active_key(self):
+        self.login(self.owner)
+        path = self.root + "/keys"
+        body = {"action": "create", "environment": PROD}
+        original = self.post(path, body).json()["key"]
+        stale = self.post(path, body)
+        self.assertEqual(stale.status_code, 400)
+        self.assertEqual(stale.json()["error"]["code"], "key_exists")
+        self.assertNotIn("key", stale.json())
+        self.assertEqual(services.resolve_key(original), GameKey.objects.get())
 
     def test_immediate_registration_and_configuration(self):
         self.login(self.owner)

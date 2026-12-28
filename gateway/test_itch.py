@@ -1,13 +1,17 @@
 import base64
 import hashlib
 import json
+from threading import Barrier
+from unittest import skipUnless
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
 from django.conf import settings
-from django.test import TestCase, override_settings
+from django.db import connection
+from django.test import Client, TestCase, TransactionTestCase, override_settings
 
 from jams.models import User
+from jams.tests.base import race
 
 from . import itch
 
@@ -270,3 +274,78 @@ class ItchLoginTests(TestCase):
                 self.assertEqual(callback.url, itch.FAILED)
                 self.assertNotIn(itch.SESSION_KEY, self.client.session)
                 self.assertFalse(User.objects.exists())
+
+    @patch("gateway.itch._profile")
+    def test_slower_callback_preserves_a_newer_login_during_exchange(self, profile):
+        def overlap(code, attempt):
+            self.start(jam=4)
+            if code == "timeout":
+                raise TimeoutError
+            return 111, "Old"
+
+        for code in ("ok", "timeout"):
+            with self.subTest(code=code):
+                self.client.logout()
+                first = self.start(jam=3)
+                profile.side_effect = overlap
+                stale = self.get(
+                    "/auth/callback", {"state": first["state"], "code": code}
+                )
+                self.assertEqual(stale.url, itch.FAILED)
+                self.assertNotIn(settings.SESSION_COOKIE_NAME, stale.cookies)
+                self.assertFalse(User.objects.filter(itch_id=111).exists())
+                newer = self.client.session[itch.SESSION_KEY]
+                self.assertEqual(newer["jam_id"], 4)
+                profile.side_effect = None
+                profile.return_value = (222, "Current")
+                current = self.get(
+                    "/auth/callback", {"state": newer["state"], "code": "second"}
+                )
+                self.assertEqual(current.url, "/dashboard/jams/4")
+                self.assertEqual(
+                    self.get("/api/session").json()["user"]["name"], "Current"
+                )
+
+    @patch("gateway.itch._profile")
+    def test_slow_callback_cannot_undo_a_concurrent_logout(self, profile):
+        def sign_out(code, attempt):
+            self.client.logout()
+            return 111, "Old"
+
+        profile.side_effect = sign_out
+        query = self.start(jam=3)
+        stale = self.get("/auth/callback", {"state": query["state"], "code": "ok"})
+        self.assertEqual(stale.url, itch.FAILED)
+        self.assertNotIn(settings.SESSION_COOKIE_NAME, stale.cookies)
+        self.assertIsNone(self.get("/api/session").json()["user"])
+        self.assertFalse(User.objects.exists())
+
+
+@skipUnless(connection.vendor == "postgresql", "Requires PostgreSQL row locks")
+@override_settings(ITCH_CLIENT_ID="score-test-client")
+class ConcurrentLoginTests(TransactionTestCase):
+    @patch("gateway.itch._profile")
+    def test_only_one_callback_consumes_a_shared_login_attempt(self, profile):
+        opts = {"secure": True, "HTTP_HOST": settings.SITE_HOST}
+        self.client.get("/auth/login", {"jam": 4}, **opts)
+        session = self.client.session
+        state = session[itch.SESSION_KEY]["state"]
+        both_exchanging = Barrier(2, timeout=10)
+
+        def exchange(code, attempt):
+            # Both calls must reach the provider without holding a row lock.
+            both_exchanging.wait()
+            return 222, "Ada"
+
+        def complete(code):
+            tab = Client()
+            tab.cookies[settings.SESSION_COOKIE_NAME] = session.session_key
+            response = tab.get("/auth/callback", {"state": state, "code": code}, **opts)
+            return response.url, settings.SESSION_COOKIE_NAME in response.cookies
+
+        profile.side_effect = exchange
+        self.assertCountEqual(
+            race(complete, "first", "second"),
+            [("/dashboard/jams/4", True), (itch.FAILED, False)],
+        )
+        self.assertEqual(User.objects.count(), 1)

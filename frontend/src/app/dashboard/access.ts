@@ -2,7 +2,7 @@ import { Component, computed, DestroyRef, inject, input } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LanguageService } from '../language';
-import { Environment, OwnerGame } from '../models';
+import { Environment, KeyAction, OwnerGame } from '../models';
 import { DashboardStore } from './store';
 import { Notice } from './notice';
 import { ActionDialog, DialogData, DialogResult } from './dialog';
@@ -53,11 +53,7 @@ export class Access {
     }),
   );
 
-  protected manageKey(
-    environment: Environment,
-    action: 'rotate' | 'revoke',
-    active: boolean,
-  ): void {
+  protected manageKey(environment: Environment, action: KeyAction): void {
     const t = this.t();
     const update = () =>
       this.store.key(environment, action, (key) =>
@@ -70,7 +66,7 @@ export class Access {
           details: t.keyWarning,
         }),
       );
-    if (!active) {
+    if (action === 'create') {
       update();
       return;
     }

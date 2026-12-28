@@ -84,7 +84,12 @@
         <app-notice section="register" />
         <div class="row">
           <button class="button primary" [disabled]="store.busy()">{{ t().register }}</button>
-          <a [routerLink]="['/jams', jam.id]">{{ t().cancel }}</a>
+          <a
+            [routerLink]="store.saving() ? null : ['/jams', jam.id]"
+            [attr.aria-disabled]="store.saving()"
+            [class.muted]="store.saving()"
+            >{{ t().cancel }}</a
+          >
         </div>
       </form>
     } @else if (store.owned().length) {

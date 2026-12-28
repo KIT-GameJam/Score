@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule, NgForm } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -90,10 +90,11 @@ export class Dashboard {
   }
 }
 
-// A different jam starts a fresh form, cancels pending requests and closes key dialogs,
+// A different jam starts a fresh form, cancels pending reads and closes key dialogs,
 // including when Angular reuses the route for browser Back or Forward.
 @Component({
   imports: [Dashboard],
+  host: { '(window:beforeunload)': 'warnOnUnload($event)' },
   template: `
     @for (id of [params().get('jam')]; track id) {
       <app-dashboard />
@@ -102,4 +103,15 @@ export class Dashboard {
 })
 export class DashboardRoute {
   protected readonly params = toSignal(inject(ActivatedRoute).paramMap, { requireSync: true });
+  private readonly store = viewChild(DashboardStore);
+
+  // The server can finish a write even if navigation discards the response,
+  // including the only copy of a newly issued game key.
+  canLeave(): boolean {
+    return !this.store()?.saving();
+  }
+
+  protected warnOnUnload(event: BeforeUnloadEvent): void {
+    if (!this.canLeave()) event.preventDefault();
+  }
 }

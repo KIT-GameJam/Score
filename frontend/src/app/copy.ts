@@ -119,6 +119,7 @@ const en = {
   errors: {
     invalid_input: 'Check the submitted values and try again.',
     already_registered: 'You already registered a game in this jam.',
+    key_exists: 'A key already exists. Reload to manage it.',
     board_not_empty: 'Reset all populated boards before changing the unit or direction.',
     duplicate_achievement: 'This identifier is already in use for this game.',
     unknown_achievement: 'This achievement no longer exists.',
@@ -273,6 +274,7 @@ const de: typeof en = {
   errors: {
     invalid_input: 'Prüfe deine Eingaben und versuche es erneut.',
     already_registered: 'Du hast für diesen Jam bereits ein Spiel angemeldet.',
+    key_exists: 'Es gibt bereits einen Schlüssel. Lade die Seite neu, um ihn zu verwalten.',
     board_not_empty: 'Setze vor der Änderung alle belegten Bestenlisten zurück.',
     duplicate_achievement: 'Diese Kennung wird für dieses Spiel bereits verwendet.',
     unknown_achievement: 'Dieser Erfolg existiert nicht mehr.',

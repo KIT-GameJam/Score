@@ -360,11 +360,21 @@ def check_site(page, port, seed):
     editor.get_by_role("button", name="Abbrechen").click()
     page.get_by_role("button", name="English").click()
     page.set_viewport_size({"width": 1280, "height": 900})
+    # Keep a second tab on the pre-creation dashboard. Its stale button must
+    # never rotate the key that the first tab is about to receive.
+    stale = page.context.new_page()
+    stale.goto(page.url)
+    stale_create = stale.get_by_role("button", name="Create key · Development")
+    expect(stale_create).to_be_visible()
     page.get_by_role("button", name="Create key · Development").click()
     dialog = page.get_by_role("dialog")
     credential = dialog.locator("code").inner_text()
     assert len(credential) == 43
     dialog.get_by_role("button", name="Close").click()
+    stale_create.click()
+    expect(stale.get_by_role("alert")).to_contain_text("A key already exists")
+    expect(stale.get_by_role("dialog")).to_have_count(0)
+    stale.close()
     page.reload()
     expect(page.get_by_role("button", name="Replace key · Development")).to_be_visible()
     expect(page.locator('select[name="unit"]')).to_have_value("time_ms")
@@ -440,9 +450,11 @@ def main():
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
             # Caddy uses a private, ephemeral CA for *.localhost.
-            page = browser.new_page(ignore_https_errors=True, locale="en-US")
+            context = browser.new_context(ignore_https_errors=True, locale="en-US")
+            page = context.new_page()
             check_game(page, port, seed["key"], lambda: django(EXHAUST))
             check_site(page, port, seed)
+            context.close()
             browser.close()
     except Exception:
         # CI's other stack uses a different project and has no browser traffic.
