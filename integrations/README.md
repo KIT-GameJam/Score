@@ -1,37 +1,28 @@
 # Add Score to a game
 
-Open your jam, select **Register a game** and enter its title. In the
-dashboard, create a **Development** key and copy it while it’s visible.
-Test results stay off the public leaderboards.
+Open your jam and select **Register a game**. In the dashboard, create
+a **Development** key and copy it while it’s visible. Test results stay
+off the public leaderboards.
 
-Download the file for your game under **Integration**. It already contains
-the API address. Choose **API documentation** beside the download for a
-runnable example in the same language.
+Under **Integration**, select your engine and download the file.
+**API documentation** opens the examples for that language.
 
-| Game | File | Runs in a browser? |
-| --- | --- | --- |
-| [Godot 4 with GDScript](#godot-4) | `Score.gd` | Yes |
-| [Godot 4 with C#](#godot-4) | `Score.cs` | No |
-| [Unity 6 with C#](#unity-6) | `Score.cs` | Yes |
-| [Python 3.10+](#python) | `score.py` | No |
+| Engine | Download | Key file or variable | Web export |
+| --- | --- | --- | --- |
+| [Godot 4, GDScript](#godot-4) | `Score.gd` | `res://score.key` | Yes |
+| [Godot 4, C#](#godot-4) | `Score.cs` | `res://score.key` | No |
+| [Unity 6, C#](#unity-6) | `Score.cs` | `Assets/Resources/score-key.txt` | Yes |
+| [Python 3.10+](#python) | `score.py` | `SCORE_API_KEY` | No |
 
 ## Godot 4
 
-1. **GDScript** — Add `Score.gd` as an autoload named `Score`.
-   **C#** — Add the Godot version of `Score.cs` to your .NET project.
-2. Create `score.key` beside `project.godot`. Paste just the key into the file.
-3. In each [export preset](https://docs.godotengine.org/en/stable/tutorials/export/exporting_projects.html),
-   open **Resources** and add `score.key` to the filter for non-resource files.
+Create `score.key` beside `project.godot`. Paste just the key into the
+file. The editor and desktop builds check `SCORE_API_KEY` first.
 
-In the editor and in desktop builds, the environment variable
-`SCORE_API_KEY` overrides the file. Unset it to test the bundled key.
+### GDScript
 
-For a [browser game](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_web.html),
-use GDScript, the Compatibility renderer and the Web preset. Leave threads
-disabled for a single-threaded itch.io export. Godot 4 C# projects have no
-web export.
-
-In a GDScript function, try sending 75% progress.
+Add `Score.gd` as an autoload named `Score`. In a function such as
+`_ready()`, send 75% progress.
 
 ```gdscript
 var result := await Score.progress("Alex", 75)
@@ -41,7 +32,10 @@ else:
     print(int(result.progress))
 ```
 
-In an async C# method, use the same value.
+### Godot .NET
+
+Add the Godot version of `Score.cs` to your project. In an async C#
+method, send the same progress value.
 
 ```csharp
 try
@@ -54,6 +48,17 @@ catch (Score.Failure error)
     Godot.GD.PushWarning(error.Code);
 }
 ```
+
+### Export settings
+
+In each [export preset](https://docs.godotengine.org/en/stable/tutorials/export/exporting_projects.html),
+open **Resources** and add `score.key` to the filter for non-resource files.
+Unset `SCORE_API_KEY` to test the bundled key.
+
+For a [web export](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_web.html),
+use GDScript, the Compatibility renderer and the Web preset. Leave threads
+disabled for a single-threaded itch.io build. Godot 4 can’t export C# games
+to the web.
 
 ## Unity 6
 
@@ -87,16 +92,13 @@ Save this as `test_score.py` in the same directory and run `python test_score.py
 import asyncio
 import score
 
-
-async def main():
-    try:
-        result = await score.progress("Alex", 75)
-        print(result["progress"])
-    except score.ScoreError as error:
-        print(error.code)
-
-
-asyncio.run(main())
+try:
+    result = asyncio.run(
+        score.progress("Alex", 75),
+    )
+    print(result["progress"])
+except score.ScoreError as error:
+    print(error.code)
 ```
 
 ## Check the result
@@ -105,14 +107,15 @@ For a new name, each example prints `75`. Change the value to `60` and run
 it again. You should still see `75`. Score keeps the highest progress for
 each name in each game.
 
-| What happened in the game? | What to send |
-| --- | --- |
-| A player finished 3 of 4 levels | Send `75` as progress. It contributes 75 points to the jam. |
-| A player finished a race in 1:23.456 | Select **Time (ms)** and **Lower is better**, then send `83456` as a high score. Only this game’s leaderboard changes. |
-| A player won their first round | Create `first_win` in the dashboard and unlock it by that ID. Each name can earn it once. |
+| Event | Request | Result |
+| --- | --- | --- |
+| Finished 3 of 4 levels | `/progress` with `75` | 75 points toward the jam total |
+| Finished a race in 1:23.456 | `/highscore` with `83456` | Personal best on the game leaderboard |
+| Won a round | `/achievement` with `first_win` | One unlock per name |
 
-Set the unit and ranking before sending a high score. Even a development
-high score locks both settings until you reset those results.
+For the race, select **Time (ms)** and **Lower is better** before the
+first submission. Even a development high score locks both settings until
+you reset those results. For the unlock, create `first_win` in the dashboard.
 
 The [API reference](../docs/specs/04-game-api.md) lists all seven requests.
 See [score units](../docs/specs/03-scoring.md#personal-best) for the integers

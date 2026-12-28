@@ -8,6 +8,10 @@ The same page is public at `/docs/api` in English and German. It never
 asks for a key. See the [integration guide](../../integrations/README.md)
 to add a client to your game.
 
+The contents list links to setup, HTTP requests, each endpoint, score
+units and errors. A link such as `/docs/api?client=python#progress`
+opens that operation directly. Switching languages keeps the same topic.
+
 ## Send a test result
 
 Copy the base URL, including `/v1`, from the top of the API page. In Bash,

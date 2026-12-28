@@ -1,7 +1,7 @@
 import { Location } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { ClientSetup, clients } from '../client-setup';
+import { clients, InlineCode, setupCopy } from '../client-setup';
 import { LanguageService } from '../language';
 import { OwnerGame } from '../models';
 
@@ -13,14 +13,16 @@ const platforms = [
 
 @Component({
   selector: 'app-integration',
-  imports: [RouterLink, ClientSetup],
+  imports: [RouterLink, InlineCode],
   templateUrl: './integration.html',
   styleUrl: './integration.scss',
 })
 export class Integration {
   readonly game = input.required<OwnerGame>();
   readonly apiBase = input<string>();
-  protected readonly t = inject(LanguageService).t;
+  private readonly i18n = inject(LanguageService);
+  protected readonly t = this.i18n.t;
+  protected readonly copy = computed(() => setupCopy[this.i18n.language()]);
   protected readonly platforms = platforms;
   private readonly fromDocs = (inject(Location).getState() as { client?: unknown } | null)?.client;
   protected readonly engine = signal<(typeof platforms)[number]['id']>(
@@ -39,5 +41,5 @@ export class Integration {
         return 'python';
     }
   });
-  protected readonly filename = computed(() => clients[this.target()].file);
+  protected readonly client = computed(() => clients[this.target()]);
 }

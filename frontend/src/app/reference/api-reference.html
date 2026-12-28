@@ -1,164 +1,248 @@
 @let t = text();
+@let info = instructions();
 @let common = i18n.t();
 @let lang = i18n.language();
 @let client = target();
-<div class="page-header">
-  <a class="back" [state]="{ client }" [routerLink]="dashboardUrl">← {{ common.dashboard }}</a>
-  <div class="row split">
-    <h1>{{ t.title }}</h1>
-    <div class="row" role="status">
-      <strong>{{ t.base }}</strong>
-      @if (base.isLoading()) {
-        <span class="muted">{{ common.loading }}</span>
-      } @else if (base.hasValue() && base.value()) {
-        <code id="api-base">{{ base.value() }}</code>
-      } @else {
-        <span>{{ t.unavailable }}</span>
-        <button class="text-action" type="button" (click)="base.reload()">
-          {{ common.retry }}
-        </button>
-      }
-    </div>
-  </div>
-</div>
+@let current = topic();
+@let fragment = current.id === 'setup' ? undefined : current.id;
 
-<section class="start">
-  <h2>{{ t.start }}</h2>
-  <nav [attr.aria-label]="t.language">
-    <a
-      routerLink="/docs/api"
-      [state]="{ jamId }"
-      [replaceUrl]="true"
-      [attr.aria-current]="client ? null : 'page'"
-      >cURL</a
-    >
-    @for (id of targets; track id) {
-      <a
-        routerLink="/docs/api"
-        [queryParams]="{ client: id }"
-        [state]="{ jamId }"
-        [replaceUrl]="true"
-        [attr.aria-current]="client === id ? 'page' : null"
-        >{{ clients[id].label }}</a
-      >
+<header class="row split">
+  <h1>{{ t.title }}</h1>
+  <button
+    #toggle
+    type="button"
+    class="contents text-action"
+    (click)="menuOpen.set(!menuOpen())"
+    [attr.aria-expanded]="menuOpen()"
+    aria-controls="api-topics"
+  >
+    {{ t.contents }}
+  </button>
+  <div class="row base" role="status">
+    <strong>{{ t.base }}</strong>
+    @if (base.isLoading()) {
+      <span class="muted">{{ common.loading }}</span>
+    } @else if (base.hasValue() && base.value()) {
+      <code id="api-base">{{ base.value() }}</code>
+    } @else {
+      <span>{{ t.unavailable }}</span>
+      <button class="text-action" type="button" (click)="base.reload()">{{ common.retry }}</button>
     }
-  </nav>
-  <div class="quickstart">
-    <div class="stack">
-      <app-inline-code [text]="t.key(client ? clients[client].file : undefined)" />
-      @if (client) {
-        <app-client-setup [target]="client" [run]="t.run[client]" [apiBase]="origin()" />
-      } @else {
-        <app-inline-code [text]="t.shell" />
-      }
-    </div>
-    @if (sample(); as code) {
-      <div class="stack tight">
-        <div class="source">
-          <div class="row split">
-            <strong>{{ client ? clients[client].example : 'Bash' }}</strong>
-            <button type="button" class="text-action" aria-live="polite" (click)="copyCode(code)">
-              {{ clipboard() === 'copied' ? t.copied : t.copy }}
-            </button>
-          </div>
-          <pre><code>{{ code }}</code></pre>
-        </div>
-        @if (clipboard() === 'manual') {
-          <small role="status">{{ t.manual }}</small>
+  </div>
+</header>
+
+<div class="manual">
+  <nav
+    id="api-topics"
+    [attr.aria-label]="t.contents"
+    [class.expanded]="menuOpen()"
+    (keydown.escape)="menuOpen.set(false); toggle.focus()"
+  >
+    @for (group of sections(); track $index) {
+      <div>
+        @if (group.title) {
+          <h2>{{ group.title }}</h2>
         }
-        <app-inline-code [text]="client ? t.result : t.shellResult" />
+        @for (item of group.topics; track item.id) {
+          <a
+            routerLink="/docs/api"
+            [queryParams]="{ client }"
+            [state]="{ jamId }"
+            [fragment]="item.id === 'setup' ? undefined : item.id"
+            [attr.aria-current]="item.id === current.id ? 'page' : null"
+            (click)="selectTopic($event, item.id)"
+            >{{ item.label }}</a
+          >
+        }
       </div>
     }
-  </div>
-</section>
+    <a class="back" [state]="{ client }" [routerLink]="dashboardUrl">← {{ t.downloads }}</a>
+  </nav>
 
-<section class="endpoints">
-  <h2>{{ t.endpoints }}</h2>
-  <div class="stack tight rules">
-    <app-inline-code [text]="t.auth" />
-    <app-inline-code [text]="t.json" />
-    <app-inline-code [text]="t.name" />
-  </div>
-  @for (endpoint of endpoints; track endpoint.id) {
-    <details [id]="endpoint.id">
-      <summary>
-        <code
-          ><strong>{{ endpoint.method }}</strong> {{ endpoint.path }}</code
+  <article #article tabindex="-1" [attr.aria-label]="current.label">
+    @if (current.id !== 'requests' && current.id !== 'units') {
+      <nav class="languages" [attr.aria-label]="t.language">
+        @for (id of targets; track id) {
+          <a
+            routerLink="/docs/api"
+            [queryParams]="{ client: id }"
+            [fragment]="fragment"
+            [state]="{ jamId }"
+            [replaceUrl]="true"
+            [attr.aria-current]="client === id ? 'page' : null"
+            >{{ clients[id].label }}</a
+          >
+        }
+        <a
+          routerLink="/docs/api"
+          [fragment]="fragment"
+          [state]="{ jamId }"
+          [replaceUrl]="true"
+          [attr.aria-current]="client ? null : 'page'"
+          >cURL</a
         >
-        <span>{{ endpoint[lang].label }}</span>
-      </summary>
-      <div class="stack example">
-        <app-inline-code [text]="endpoint[lang].help" />
-        <div class="examples">
-          <div class="stack tight">
-            <h3>{{ t.request }}</h3>
-            <code class="request-url"
-              >{{ endpoint.method }} {{ origin() }}<wbr />{{ endpoint.path }}<wbr />{{
-                endpoint.method === 'GET' ? endpoint.input : ''
-              }}</code
-            >
-            @if (endpoint.method === 'POST') {
-              <pre><code>{{ endpoint.input | json }}</code></pre>
-            }
-            @if (client) {
-              <h3>{{ clients[client].label }}</h3>
-              <pre class="call"><code>{{ clientCall(client, endpoint) }}</code></pre>
-            } @else if (origin()) {
-              <h3>cURL</h3>
-              <pre class="call"><code>{{ curl(endpoint, origin()) }}</code></pre>
-            }
-          </div>
-          <div class="stack tight">
-            <h3>{{ t.response }} · HTTP 200</h3>
-            <pre><code>{{ endpoint.response | json }}</code></pre>
-          </div>
-        </div>
-        <app-inline-code [text]="endpoint[lang].tip" />
-      </div>
-    </details>
-  }
-</section>
-
-<section id="units" class="stack">
-  <h2>{{ t.units }}</h2>
-  <app-inline-code [text]="t.direction" />
-  <table>
-    <thead>
-      <tr>
-        <th>{{ t.unit }}</th>
-        <th>{{ t.send }}</th>
-        <th>{{ t.display }}</th>
-        <th>{{ t.ranking }}</th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (unit of units; track unit) {
-        <tr>
-          <th scope="row">
-            {{ common.units[unit] }} <code>{{ unit }}</code>
-            <small>{{ common.directions[defaults[unit]] }}</small>
-          </th>
-          <td>{{ values[unit] }}</td>
-          <td>{{ i18n.score(values[unit], unit) }}</td>
-          <td>{{ common.directions[defaults[unit]] }}</td>
-        </tr>
-      }
-    </tbody>
-  </table>
-  <app-inline-code [text]="t.percentage" />
-  <small>{{ t.range }}</small>
-</section>
-
-<section id="errors" class="stack">
-  <h2>{{ t.errors }}</h2>
-  <p>{{ t.quota }}</p>
-  <app-inline-code [text]="t.handling(client ? errorFields[client].code : 'error.code')" />
-  <pre><code>{{ errorExample | json }}</code></pre>
-  <ul class="list">
-    @for (error of errors(); track error.code) {
-      <li>
-        <code>{{ error.code }}</code><app-inline-code [text]="error[lang]" />
-      </li>
+      </nav>
     }
-  </ul>
-</section>
+
+    @switch (current.id) {
+      @case ('setup') {
+        <section class="start stack">
+          <h2>{{ t.start }}</h2>
+          @if (client) {
+            <ol>
+              <li><app-inline-code [text]="t.install[client]" /></li>
+              <li>
+                <app-inline-code
+                  [text]="client === 'python' ? t.env : t.saveKey(clients[client].key)"
+                />
+              </li>
+              <li><app-inline-code [text]="t.run[client]" /></li>
+            </ol>
+          } @else {
+            <p><app-inline-code [text]="t.shell" /></p>
+          }
+
+          @if (sample(); as code) {
+            <app-code-sample
+              class="source"
+              [code]="code"
+              [label]="client ? clients[client].example : 'Bash'"
+            />
+            <div class="row output split">
+              <div class="row">
+                <strong>{{ t.output }}</strong>
+                <code>{{ client ? '75' : '{"updated": true, "progress": 75}' }}</code>
+              </div>
+              <a
+                routerLink="/docs/api"
+                [queryParams]="{ client }"
+                fragment="progress"
+                [state]="{ jamId }"
+                (click)="selectTopic($event, 'progress')"
+                >POST /v1/progress</a
+              >
+            </div>
+          }
+          @if (client === 'python') {
+            <p class="muted small">{{ t.pythonWeb }}</p>
+          } @else if (client) {
+            <section class="builds stack tight">
+              <h3>{{ info.builds }}</h3>
+              @if (client === 'godot-csharp') {
+                <p>{{ t.godotWeb }}</p>
+              }
+              <p>
+                <app-inline-code
+                  [text]="client === 'unity-csharp' ? info.unityExport : info.godotExport"
+                />
+              </p>
+              <p><app-inline-code [text]="info.override" /></p>
+            </section>
+          }
+          @if (client && origin().startsWith('http://')) {
+            <p class="muted small">{{ info.local }}</p>
+          }
+        </section>
+      }
+      @case ('requests') {
+        <section class="rules stack">
+          <h2>{{ t.basics }}</h2>
+          <h3>{{ t.auth }}</h3>
+          <p>{{ t.key }}</p>
+          <app-inline-code [text]="t.header" />
+          <app-inline-code [text]="t.json" />
+          <h3>{{ t.names }}</h3>
+          <app-inline-code [text]="t.name" />
+        </section>
+      }
+      @case ('units') {
+        <section id="units" class="stack">
+          <h2>{{ t.units }}</h2>
+          <app-inline-code [text]="t.direction" />
+          <table>
+            <thead>
+              <tr>
+                <th>{{ t.unit }}</th>
+                <th>{{ t.send }}</th>
+                <th>{{ t.display }}</th>
+                <th>{{ t.ranking }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (unit of units; track unit) {
+                <tr>
+                  <th scope="row">
+                    {{ common.units[unit] }} <code>{{ unit }}</code>
+                    <small>{{ common.directions[defaults[unit]] }}</small>
+                  </th>
+                  <td>{{ values[unit] }}</td>
+                  <td>{{ i18n.score(values[unit], unit) }}</td>
+                  <td>{{ common.directions[defaults[unit]] }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          <app-inline-code [text]="t.percentage" />
+          <small>{{ t.range }}</small>
+        </section>
+      }
+      @case ('errors') {
+        <section id="errors" class="stack">
+          <h2>{{ t.errors }}</h2>
+          <p>{{ t.quota }}</p>
+          <app-inline-code [text]="t.handling(client ? errorFields[client].code : 'error.code')" />
+          <app-code-sample [code]="errorExample | json" />
+          <ul class="list">
+            @for (error of errors(); track error.code) {
+              <li>
+                <code>{{ error.code }}</code><app-inline-code [text]="error[lang]" />
+              </li>
+            }
+          </ul>
+        </section>
+      }
+      @default {
+        @if (endpoint(); as op) {
+          <section class="endpoint stack" [id]="op.id">
+            <h2>{{ op[lang].label }}</h2>
+            <code class="request-url"
+              ><strong>{{ op.method }}</strong
+              >&ngsp;<span
+                >{{ origin() }}<wbr />{{ op.path }}<wbr />{{
+                  op.method === 'GET' ? op.input : ''
+                }}</span
+              ></code
+            >
+            <app-inline-code [text]="op[lang].help" />
+            @if (sample(); as code) {
+              <app-code-sample class="call" [code]="code" [inlineCopy]="true" />
+            }
+            <div class="examples">
+              @if (op.method === 'POST') {
+                <div class="stack">
+                  <h3>{{ t.request }}</h3>
+                  <app-code-sample [code]="op.input | json" />
+                </div>
+              }
+              <div class="stack">
+                <h3>{{ t.response }} <span class="count">200 OK</span></h3>
+                <app-code-sample [code]="op.response | json" />
+              </div>
+            </div>
+            <app-inline-code [text]="op[lang].tip" />
+            @if (op.id === 'highscore' || op.id === 'leaderboard') {
+              <a
+                routerLink="/docs/api"
+                [queryParams]="{ client }"
+                fragment="units"
+                [state]="{ jamId }"
+                (click)="selectTopic($event, 'units')"
+                >{{ t.units }}</a
+              >
+            }
+          </section>
+        }
+      }
+    }
+  </article>
+</div>

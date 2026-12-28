@@ -17,9 +17,10 @@ can ship the file with a game without adding credits or a license notice.
 | Unity 6 C# | `Score.cs` | Web build with `Assets/Resources/score-key.txt` |
 | Python 3.10+ | `score.py` | Does not run in a browser |
 
-The dashboard and downloaded file both explain how to supply the key
-and whether the game can run in a browser. The documentation link opens
-the selected client's examples.
+The dashboard lists the script location, key source and web support
+beside the download. Expand **Export settings** for the file filter and
+key precedence. **API documentation** opens the selected client's examples.
+The downloaded file includes setup notes and editor help for each method.
 
 ## Name prompt example
 

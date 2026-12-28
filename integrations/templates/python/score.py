@@ -1,8 +1,13 @@
 # SPDX-License-Identifier: MIT-0
-# Python 3.10+ standard library. This client cannot run in a browser.
-# Put score.py beside your game. Set SCORE_API_KEY to your development key
-# before starting Python. If you use .env, load it in your game and keep it
-# out of Git. Players can read bundled keys. See the demo at the end.
+"""Score for Python 3.10+ (standard library).
+
+    File   Place score.py beside your game.
+    Key    Set SCORE_API_KEY before starting Python.
+    Web    Not supported by this client.
+
+Use a development key for testing. If you use .env, load it in your game
+and keep it out of Git. Players can read bundled keys.
+"""
 
 import asyncio
 import http.client
@@ -14,6 +19,12 @@ _BASE = urlsplit("@API_BASE@")
 
 
 class ScoreError(Exception):
+    """A failed request. Check code and status to handle it.
+
+    Network and server errors get one automatic retry. On HTTP 429,
+    wait retry_after seconds before trying again.
+    """
+
     def __init__(self, code, message, status=0, retry_after=0):
         super().__init__(message)
         self.code = code
@@ -21,40 +32,48 @@ class ScoreError(Exception):
         self.retry_after = retry_after
 
 
-# Look up 3–32 ASCII letters or digits without recording play. Names come back uppercase.
-# Catch ScoreError on each call. On HTTP 429, error.retry_after gives the
-# Retry-After delay in seconds. Let the player keep playing offline.
 async def player(name):
+    """Look up a name without recording play. Use 3–32 ASCII letters or digits.
+
+    Return the uppercase name, played_this_game and current scores.
+    """
     return await _request("/player?" + urlencode({"name": name}))
 
 
-# To record play before the first result, call await score.confirm(name).
 async def confirm(name):
+    """Record a visit. The first accepted result also confirms the name."""
     return await _request("/player/confirm", {"name": name})
 
 
-# At 75% completion, use await score.progress(name, 75). Only the highest
-# whole percentage (0–100) counts toward the jam total.
 async def progress(name, progress):
+    """Save the highest whole percentage (0–100) for the jam total."""
     return await _request("/progress", {"name": name, "progress": progress})
 
 
-# Use whole points or counts, milliseconds for time, centimetres for distance,
-# and hundredths for percentage or currency. Range ±9007199254740991.
 async def highscore(name, value):
+    """Submit an integer (±9007199254740991) and return the personal best.
+
+    Use whole points or counts, milliseconds for time, centimetres for distance,
+    and hundredths for percentage or currency.
+    """
     return await _request("/highscore", {"name": name, "value": value})
 
 
-# Define first_win in the dashboard before calling await score.unlock(name, "first_win").
 async def unlock(name, achievement):
+    """Unlock an achievement once per player. Define the ID in the dashboard first.
+
+    For example, await score.unlock(name, "first_win").
+    """
     return await _request("/achievement", {"name": name, "achievement": achievement})
 
 
 async def achievements():
+    """List this game's achievement IDs, names and descriptions."""
     return await _request("/achievements")
 
 
 async def leaderboard(limit=25, offset=0):
+    """Get ranked personal bests. Skip offset entries and request 1–100 per page."""
     return await _request(
         "/leaderboard?" + urlencode({"limit": limit, "offset": offset})
     )
@@ -120,8 +139,10 @@ def _send(key, path, data):
         client.close()
 
 
-# Copy this example to demo.py next to score.py. Run python demo.py with a
-# development key. This saves 75% progress for the chosen name.
+# Optional demo · demo.py
+#
+# Save these lines beside score.py and run python demo.py with a development
+# key. Accepting a name submits 75% progress. Cancel leaves scores untouched.
 #
 # import asyncio
 # import score
@@ -132,6 +153,7 @@ def _send(key, path, data):
 #             if not (3 <= len(name) <= 32 and name.isascii() and name.isalnum()):
 #                 print("Use 3–32 ASCII letters or digits.")
 #                 continue
+#
 #             player = await score.player(name)
 #             if player["played_this_game"] and input("Played before? [y/N] ").lower() != "y":
 #                 print("Choose a different name or share the existing results.")
@@ -140,6 +162,7 @@ def _send(key, path, data):
 #                     return
 #                 if choice.lower() != "y":
 #                     continue
+#
 #             print(await score.progress(player["name"], 75))
 #             return
 #     except score.ScoreError as error:

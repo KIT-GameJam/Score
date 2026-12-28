@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: MIT-0
-// Unity 6. Copy Score.cs into Assets. Set SCORE_API_KEY to your development key
-// before opening the editor. Browser builds use Assets/Resources/score-key.txt
-// and need a reachable HTTPS API. Put only the key in that file before building.
-// Other builds use the file when SCORE_API_KEY is unset. Keep it out of Git.
-// Players can read keys in builds. See the MonoBehaviour example at the end.
+// Unity 6 · C#
+//
+// Script   Assets/Score.cs
+// Editor   Set SCORE_API_KEY before opening Unity.
+// Builds   Put the key alone in Assets/Resources/score-key.txt.
+//          SCORE_API_KEY takes priority outside the browser.
+// Web      Requires the key file and a reachable HTTPS API.
+//
+// Use a development key for tests. Keep score-key.txt out of Git and assume
+// anyone with a build can read the key.
 
 using System;
 using System.Collections;
@@ -13,6 +18,8 @@ using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEngine.Networking;
 
+/// <summary>Run a request with <c>StartCoroutine</c> to receive a <see cref="Reply"/>.</summary>
+/// <remarks>Requests retry once on network or server errors.</remarks>
 public static class Score
 {
     const string ApiBase = "@API_BASE@";
@@ -21,11 +28,15 @@ public static class Score
     [Serializable] public class Entry { public int rank; public string name; public long value; }
     [Serializable] public class Badge { public string achievement, name, description; }
 
+    /// <summary>Check <c>ok</c> before reading results. On failure, use <c>error.code</c>.</summary>
     [Serializable]
     public class Reply
     {
         [NonSerialized] public long status;
+
+        /// <summary>Retry-After delay in seconds on HTTP 429.</summary>
         [NonSerialized] public int retryAfter;
+
         public bool ok => status == 200;
         public Problem error;
         public string name, achievement, unit, direction;
@@ -42,32 +53,35 @@ public static class Score
     [Serializable] class HighscoreBody : PlayerBody { public long value; }
     [Serializable] class UnlockBody : PlayerBody { public string achievement; }
 
-    // Look up 3–32 ASCII letters or digits without recording play. Names come back uppercase.
-    // Check reply.ok in each callback. On HTTP 429, reply.retryAfter gives the
-    // Retry-After delay in seconds. Let the player keep playing offline.
+    /// <summary>Looks up a name without recording play. Use 3–32 ASCII letters or digits.</summary>
+    /// <remarks>Check the uppercase name, <c>played_this_game</c> and scores in the reply.</remarks>
     public static IEnumerator Player(string name, Action<Reply> done) =>
         Send("/player?name=" + Uri.EscapeDataString(name), done);
 
-    // Optional. The first accepted result also confirms the name.
+    /// <summary>Records a visit. The first accepted result also confirms the name.</summary>
     public static IEnumerator Confirm(string name, Action<Reply> done) =>
         Send("/player/confirm", done, new PlayerBody { name = name });
 
-    // At 75% completion, use StartCoroutine(Score.Progress(name, 75, done)).
-    // Only the highest whole percentage (0–100) counts toward the jam total.
+    /// <summary>Saves the highest whole percentage (0–100) for the jam total.</summary>
+    /// <example><c>StartCoroutine(Score.Progress(name, 75, done))</c></example>
     public static IEnumerator Progress(string name, int progress, Action<Reply> done) =>
         Send("/progress", done, new ProgressBody { name = name, progress = progress });
 
-    // Use whole points or counts, milliseconds for time, centimetres for distance,
-    // and hundredths for percentage or currency. Range ±9007199254740991.
+    /// <summary>Submits an integer (±9007199254740991) and returns the personal best.</summary>
+    /// <remarks>Use whole points or counts, milliseconds for time, centimetres for distance,
+    /// and hundredths for percentage or currency.</remarks>
     public static IEnumerator Highscore(string name, long value, Action<Reply> done) =>
         Send("/highscore", done, new HighscoreBody { name = name, value = value });
 
-    // Define first_win in the dashboard before using StartCoroutine(Score.Unlock(name, "first_win", done)).
+    /// <summary>Unlocks an achievement once per player. Define the ID in the dashboard first.</summary>
+    /// <example><c>StartCoroutine(Score.Unlock(name, "first_win", done))</c></example>
     public static IEnumerator Unlock(string name, string achievement, Action<Reply> done) =>
         Send("/achievement", done, new UnlockBody { name = name, achievement = achievement });
 
+    /// <summary>Lists this game's achievement IDs, names and descriptions.</summary>
     public static IEnumerator Achievements(Action<Reply> done) => Send("/achievements", done);
 
+    /// <summary>Gets ranked personal bests. Skip offset entries and request 1–100 per page.</summary>
     public static IEnumerator Leaderboard(Action<Reply> done, int limit = 25, int offset = 0) =>
         Send(FormattableString.Invariant($"/leaderboard?limit={limit}&offset={offset}"), done);
 
@@ -145,27 +159,31 @@ public static class Score
     }
 }
 
-// Ask for a name and whether the player has played this game before.
-// In a MonoBehaviour, call JoinGame(text, playedBefore, message => label.text = message).
-// On Cancel, close the prompt. For a different name, call JoinGame again.
-// Set share to true only when the player agrees to share the existing results.
+// Optional name prompt for a MonoBehaviour
 //
-// void JoinGame(string text, bool playedBefore, System.Action<string> show, bool share = false)
-// {
-//     StartCoroutine(Score.Player(text, player =>
-//     {
-//         if (!player.ok)
-//         {
-//             show(player.error.code == "invalid_input"
-//                 ? "Use 3–32 ASCII letters or digits." : player.error.code);
-//             return;
-//         }
-//         if (player.played_this_game && !playedBefore && !share)
-//         {
-//             show("Choose a different name or share the existing results.");
-//             return;
-//         }
-//         StartCoroutine(Score.Confirm(player.name, reply =>
-//             show(reply.ok ? "Playing as " + reply.name : reply.error.code)));
-//     }));
-// }
+// On submit, call JoinGame(text, playedBefore, message => label.text = message).
+// Call again for a different name. Set share only with the player's consent.
+// Cancel closes the prompt without submitting.
+
+/*
+void JoinGame(string text, bool playedBefore, System.Action<string> show, bool share = false)
+{
+    StartCoroutine(Score.Player(text, player =>
+    {
+        if (!player.ok)
+        {
+            show(player.error.code == "invalid_input"
+                ? "Use 3–32 ASCII letters or digits." : player.error.code);
+            return;
+        }
+        if (player.played_this_game && !playedBefore && !share)
+        {
+            show("Choose a different name or share the existing results.");
+            return;
+        }
+
+        StartCoroutine(Score.Confirm(player.name, reply =>
+            show(reply.ok ? "Playing as " + reply.name : reply.error.code)));
+    }));
+}
+*/

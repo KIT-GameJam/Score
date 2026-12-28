@@ -383,11 +383,15 @@ describe('owner dashboard', () => {
       );
       expect(integration.querySelector('.instructions')?.textContent).toContain(hint);
     };
-    download('godot-gdscript', 'Score.gd', 'autoload');
+    download('godot-gdscript', 'Score.gd', 'Score.gd');
     expect(integration.textContent).toContain('res://score.key');
+    expect(integration.querySelector('dl')!.textContent).toContain('Supported');
+    expect(integration.querySelector('details')!.open).toBe(false);
     await select('godot-csharp');
     download('godot-csharp', 'Score.cs', 'Godot .NET');
-    expect(integration.textContent).toContain('web exports');
+    expect(integration.querySelector('dl')!.textContent).toContain(
+      'Unavailable in Godot 4 with C#',
+    );
     expect(integration.textContent).toContain('non-resource');
     await select('unity');
     expect(integration.querySelector('[name=godot]')).toBeNull();
@@ -395,7 +399,8 @@ describe('owner dashboard', () => {
     expect(integration.textContent).toContain('SCORE_API_KEY');
     await select('python');
     download('python', 'score.py', 'SCORE_API_KEY');
-    expect(integration.textContent).toContain('browser');
+    expect(integration.querySelector('details')).toBeNull();
+    expect(integration.querySelector('dl')!.textContent).toContain('Not supported');
     expect(integration.textContent).not.toContain('score-key.txt');
     await select('godot');
     TestBed.inject(LanguageService).set('de');

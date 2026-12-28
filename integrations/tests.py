@@ -23,17 +23,17 @@ class DownloadTests(SimpleTestCase):
                 name, source = render_client(target, base)
                 self.assertEqual(name, filename)
                 self.assertNotIn("@API_BASE@", source)
-                header = source.split("\n\n", 1)[0]
+                header = "\n".join(source.splitlines()[:10])
                 self.assertIn("SCORE_API_KEY", header)
                 if target.startswith("godot-"):
                     self.assertIn("res://score.key", header)
                 if target == "unity-csharp":
                     self.assertIn("Assets/Resources/score-key.txt", header)
+                self.assertIn("Web", header)
                 if target in {"godot-gdscript", "unity-csharp"}:
-                    self.assertIn("Browser builds", header)
                     self.assertIn("HTTPS", header)
                 else:
-                    self.assertIn("cannot run in a browser", header)
+                    self.assertIn("Not supported", header)
                 self.assertIn("cancel", source.lower())
                 for part in (
                     base,
@@ -43,6 +43,7 @@ class DownloadTests(SimpleTestCase):
                     "different name",
                     "first_win",
                     "milliseconds",
+                    "HTTP 429",
                     "Retry-After",
                     "/player?",
                     "/player/confirm",
