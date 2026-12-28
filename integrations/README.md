@@ -132,14 +132,19 @@ Save this as `test_score.py` in the same directory and run `python test_score.py
 import asyncio
 import score
 
-try:
-    result = asyncio.run(
-        score.progress("Alex", 75),
-    )
+
+async def main():
+    result = await score.progress("Alex", 75)
     print(result["progress"])
+
+
+try:
+    asyncio.run(main())
 except score.ScoreError as error:
     print(error.code)
 ```
+
+Use the other Python examples inside `main()` or another async function.
 
 ## Check the result
 

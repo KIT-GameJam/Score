@@ -24,7 +24,8 @@ function highlight(code: string) {
 @Component({
   selector: 'app-code-sample',
   template: `
-    @if (label() || inlineCopy()) {
+    @let source = !!label() || inlineCopy();
+    @if (source) {
       <div class="row split" [class.compact]="inlineCopy()">
         @if (label(); as label) {
           <strong>{{ label }}</strong>
@@ -35,7 +36,10 @@ function highlight(code: string) {
       </div>
     }
     <pre
-      [class.source-code]="label() || inlineCopy()"
+      [class.source-code]="source"
+      [attr.tabindex]="source ? 0 : null"
+      [attr.role]="source ? 'region' : null"
+      [attr.aria-label]="source ? label() || t().language : null"
     ><code>@for (part of parts(); track $index) {<span [class]="part.kind">{{ part.text }}</span>}</code></pre>
     @if (clipboard() === 'manual') {
       <small role="status">{{ t().manual }}</small>
@@ -106,7 +110,7 @@ function highlight(code: string) {
     @media (max-width: 30rem) {
       .row,
       pre {
-        padding-inline: 0.65rem;
+        padding-inline: 0.5rem;
       }
       code {
         font-size: 0.8125rem;

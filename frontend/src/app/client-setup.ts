@@ -33,6 +33,11 @@ export const clients = {
 } as const;
 export type Client = keyof typeof clients;
 
+export function usesLocalApi(base?: string): boolean {
+  const host = base && URL.parse(base)?.hostname;
+  return !!host && (host === 'localhost' || host.endsWith('.localhost') || host === '127.0.0.1');
+}
+
 const en = {
   keyFile: 'Key file',
   variable: 'Key variable',
@@ -45,7 +50,7 @@ const en = {
   unityExport: 'Web builds use the key file. Rebuild the game after changing it.',
   unrealExport:
     'Under Project Settings → Packaging → Additional Non-Asset Directories to Package, add `Score` (relative to `Content`).',
-  local: 'This file uses localhost. For release, get a copy from the jam’s HTTPS site.',
+  local: 'This file uses localhost. For release, download it from the public jam site.',
   'godot-gdscript': { location: '`Score.gd` as `Score`', browser: '' },
   'godot-csharp': {
     location: '`Score.cs` in your Godot .NET project',
@@ -77,7 +82,7 @@ const de: typeof en = {
   unrealExport:
     'Trage unter Project Settings → Packaging → Additional Non-Asset Directories to Package den Ordner `Score` ein (relativ zu `Content`).',
   local:
-    'Diese Datei nutzt localhost. Lade sie vor der Veröffentlichung von der HTTPS-Seite des Jams herunter.',
+    'Diese Datei nutzt localhost. Lade sie vor der Veröffentlichung von der öffentlichen Jam-Seite herunter.',
   'godot-gdscript': { location: '`Score.gd` als `Score`', browser: '' },
   'godot-csharp': {
     location: '`Score.cs` im Godot-.NET-Projekt',

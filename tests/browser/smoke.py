@@ -236,6 +236,7 @@ def check_integrations(page, api, credential):
     unreal = integration.get_by_role("radio", name="Unreal")
     expect(unreal).to_be_checked()
     download("JamScore.h", "Content/Score/score.key", "struct FJamScore")
+    expect(integration).to_contain_text("uses localhost")
     expect(integration.locator("dl")).to_contain_text("Not supported")
     integration.locator("summary").press("Enter")
     expect(integration.locator("details")).to_contain_text(
@@ -253,6 +254,7 @@ def check_integrations(page, api, credential):
     integration.get_by_role("link", name="API documentation").click()
     expect(page.locator(".languages [aria-current]")).to_have_text("Unreal C++")
     expect(page.locator(".start")).to_contain_text("PrivateDependencyModuleNames")
+    expect(page.locator(".start")).to_contain_text("uses localhost")
     expect(page.locator(".source pre")).to_contain_text(
         'FJamScore::Progress(TEXT("Alex"), 75'
     )
@@ -268,7 +270,8 @@ def check_integrations(page, api, credential):
     integration.get_by_role("link", name="API documentation").click()
     expect(page.get_by_role("heading", name="Game API")).to_be_visible()
     expect(page.locator("#api-base")).to_have_text(api + "/v1")
-    expect(page.locator(".source pre")).to_contain_text('score.progress("Alex", 75)')
+    expect(page.locator(".source pre")).to_contain_text("async def main():")
+    expect(page.locator(".source pre")).to_contain_text("await score.progress(")
     expect(page.locator(".source strong")).to_have_text("test_score.py")
     assert credential not in page.content()
     screenshot(page, "docs-python")
@@ -311,6 +314,11 @@ def check_integrations(page, api, credential):
         expect(page.locator("#progress .call")).to_contain_text(call)
         expect(page.locator(".call pre")).to_have_css("white-space", "pre")
         expect(page.locator(".call pre")).to_have_css("overflow-x", "auto")
+        if label == "Unreal C++":
+            page.locator(".call button").press("Tab")
+            expect(page.locator(".call pre")).to_be_focused()
+            page.keyboard.press("ArrowRight")
+            page.wait_for_function("document.querySelector('.call pre').scrollLeft > 0")
         assert page.evaluate(
             "document.documentElement.scrollWidth <= window.innerWidth"
         )
@@ -331,10 +339,15 @@ def check_integrations(page, api, credential):
     screenshot(page, "docs-units-de")
     contents.click()
     topics.get_by_role("link", name="Einrichtung").click()
-    expect(page.locator(".source pre")).to_contain_text('score.progress("Alex", 75)')
-    assert page.locator(".source pre").evaluate(
-        "el => el.scrollWidth <= el.clientWidth"
+    source = page.locator(".source pre")
+    expect(source).to_contain_text('await score.progress( "Alex", 75 )')
+    assert source.evaluate("el => el.scrollWidth <= el.clientWidth")
+    # Windows prefers the narrower Consolas. Exercise the Linux fallback too.
+    fallback = page.add_style_tag(
+        content=".source pre code {font-family: 'Liberation Mono', monospace}"
     )
+    assert source.evaluate("el => el.scrollWidth <= el.clientWidth")
+    fallback.evaluate("el => el.remove()")
     screenshot(page, "docs-python-de")
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     page.get_by_role("button", name="English").click()

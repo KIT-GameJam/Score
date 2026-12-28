@@ -143,7 +143,7 @@
               <p><app-inline-code [text]="info.override" /></p>
             </section>
           }
-          @if (client && origin().startsWith('http://')) {
+          @if (client && local()) {
             <p class="muted small">{{ info.local }}</p>
           }
         </section>

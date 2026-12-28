@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Client, clients, InlineCode, setupCopy } from '../client-setup';
+import { Client, clients, InlineCode, setupCopy, usesLocalApi } from '../client-setup';
 import { LanguageService } from '../language';
 import { Session, Unit, units } from '../models';
 import { pageTitle } from '../public/feed';
@@ -48,6 +48,7 @@ export class ApiReference {
   protected readonly origin = computed(() =>
     this.base.hasValue() ? this.base.value()?.replace(/\/v1$/, '') : '',
   );
+  protected readonly local = computed(() => usesLocalApi(this.origin()));
 
   private readonly route = inject(ActivatedRoute);
   private readonly params = toSignal(this.route.queryParamMap, { requireSync: true });
