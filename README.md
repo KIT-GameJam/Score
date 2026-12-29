@@ -6,7 +6,7 @@ to 100 points per game and see their progress, personal bests and
 achievements without registering. Developers sign in with itch.io.
 Organizers create jams and moderate results in Django admin.
 
-- **[Host a jam](docs/host-a-jam.md)** — Set up a Linux server and submit your first test score.
+- **[Set up Score](docs/setup.md)** — Configure DNS, deploy on Linux and verify the installation.
 - **[Add scores to a game](integrations/README.md)** — Use Godot, Unity, Unreal, Python or the [HTTP API](docs/specs/04-game-api.md).
 - **[Develop locally](#development)** — Run Django and Angular on your computer.
 
@@ -61,14 +61,10 @@ Open [localhost:4200](http://localhost:4200). The Angular development
 server forwards website API, admin and sign-in requests to Django. See
 the [frontend guide](frontend/README.md) for type checks and tests.
 
-To try the full dashboard locally, run `python manage.py createsuperuser`
-in the Python environment, sign in at [admin](http://localhost:4200/admin/),
-add a jam and open it in the [jam directory](http://localhost:4200/).
-Select **Register a game**, enter the game title and create a development
-key. Return to the game from its jam or the [dashboard](http://localhost:4200/dashboard).
-This uses a real Django session.
-Set `ITCH_CLIENT_ID` as described in the [deployment guide](docs/deployment.md)
-to enable itch.io sign-in for developers.
+For local admin access, run `python manage.py createsuperuser` and sign
+in at [admin](http://localhost:4200/admin/). The [dashboard](http://localhost:4200/dashboard)
+uses the same session. To enable itch.io sign-in locally, see
+[Organizer access and sign-in](docs/deployment.md#organizer-access-and-sign-in).
 
 ### Try the API
 
@@ -76,17 +72,14 @@ Open the [API reference](http://localhost:4200/docs/api) and choose cURL,
 Godot, Unity, Unreal or Python to send a test result. Each endpoint shows the
 request and the JSON you should get back.
 
-With a development key from the dashboard, skip to step 3. For backend-only
-development you can also create the registration and key through Django.
+Use a development key from the dashboard. For backend-only development,
+you can also run `python manage.py issue_game_key GAME_ID development`
+in a private terminal with an existing game's numeric ID. Save the key
+when it is shown. Pass `--replace` to revoke the current key and issue
+another without losing results.
 
-1. As an administrator, add a jam and a game. Select the jam and an owner,
-   then note the game's ID.
-2. Use `python manage.py issue_game_key GAME_ID development` in a private
-   terminal. Replace `GAME_ID` with that number. Save the key securely when
-   it is shown. Only its prefix and hash are retained. Pass `--replace` to
-   revoke the current key and issue another without losing results.
-3. With the development server running, try the following Python example.
-   The example prompts for the key without storing it in shell history.
+With the development server running, try the following Python example.
+It prompts for the key without storing it in shell history.
 
 ```python
 import getpass

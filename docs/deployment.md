@@ -1,8 +1,7 @@
 # Deploy Score on one Linux server
 
-For a new server, follow [Host a jam](host-a-jam.md) to generate `.env`,
-create a jam and test a score. The steps below cover manual setup and
-maintenance.
+For a fresh installation, follow [Set up Score](setup.md). This reference
+covers manual configuration, access, backups and upgrades.
 
 The [Compose project](../compose.yaml) runs PostgreSQL 19, a one-shot
 schema setup job, Gunicorn and Caddy. Caddy serves the compiled Angular
@@ -18,8 +17,8 @@ The new database starts empty unless you restore a backup.
 1. Install Docker Engine and the Docker Compose plugin. Use a fresh checkout
    of this repository. No host Python, Node.js or database installation is
    needed for the deployed services.
-2. [Choose two unused names](host-a-jam.md#1-choose-the-website-and-api-hostnames) and
-   [configure and check DNS](host-a-jam.md#3-add-the-dns-records).
+2. [Choose two unused names](setup.md#1-choose-the-website-and-api-hostnames) and
+   [configure and check DNS](setup.md#3-add-the-dns-records).
    Make TCP ports 80 and 443 reachable for
    [Caddy's automatic HTTPS](https://caddyserver.com/docs/automatic-https).
 3. From the repository root, create a private `.env` file. Skip this step if
@@ -63,10 +62,9 @@ making schema changes during 0.1.0.
 ## Organizer access and sign-in
 
 Sign in at `https://<SITE_HOST>/admin/` with the administrator you created.
-Follow the browser instructions in [Create a practice jam](host-a-jam.md#6-create-a-practice-jam)
-to register a game. To delegate global administration, create a group
-with the `moderation.manage_results` permission and give its members staff
-access. See [moderation and export](specs/07-moderation.md).
+To delegate moderation, create a group with the `moderation.manage_results`
+permission and give its members staff access. See
+[moderation and export](specs/07-moderation.md).
 
 To enable developer sign-in now or later, register an application in
 [itch.io OAuth settings](https://itch.io/user/settings/oauth-apps) with
@@ -87,17 +85,12 @@ admin and key-authenticated games continue to work.
 
 ## Acceptance checks
 
-- The website root lists the new jam. A direct load of a jam URL also works.
-  The website host returns 404 for `/v1/player` and `/health`.
+- [Verify the installation](setup.md#7-verify-the-installation) from a
+  computer outside the server. The website host should return 404 for
+  `/v1/player` and `/health`.
 - On the game host, `GET /health` returns `{"status":"ok"}`. The paths
   `/admin/` and `/api/session` return 404. An unauthenticated
   `GET /v1/player?name=Alex` returns 401 with code `invalid_key`.
-- If itch.io sign-in is enabled, try it in a separate browser session.
-  Register a game and create a development key.
-- Use a development key with the
-  [browser fixture](../integrations/testing.md#https-and-itchio-release-check).
-  Check that development results never appear on public pages. Revoke
-  temporary keys after testing.
 - Follow the [Django deployment checklist](https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/).
   Gunicorn logs paths without query strings. Keep logs private. Reconsider
   HSTS subdomains and preloading only when the final domains are known.
