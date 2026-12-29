@@ -25,10 +25,11 @@ text, including validation, empty states and errors. Format numbers for
 the selected language. Preserve developer-supplied text, identifiers and
 player names when switching languages.
 
-Use a white background in light mode and charcoal in night mode, with
-neutral table headers and simple row dividers. Follow the device setting
-until the visitor uses the toggle beside the language switch. Remember
-their choice in the browser across the public site, dashboard and API docs.
+In light mode, use the Mist palette with a pale grey page, a white header
+and red links. In night mode, use charcoal for both the page and header.
+Keep table headers neutral and row dividers subtle. Follow the device
+setting until the visitor uses the toggle beside the language switch.
+Remember their choice across the public site, dashboard and API docs.
 
 The directory lists jams and counts. Each jam's leaderboard offers optional
 scoring help and a [registration link](01-registration.md) for that jam.

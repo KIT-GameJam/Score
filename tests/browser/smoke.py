@@ -122,28 +122,14 @@ def screenshot(page, name, *, full_page=True):
         page.screenshot(path=Path(directory) / f"{name}.png", full_page=full_page)
 
 
-def check_night_mode(page):
-    toggle = page.get_by_role("button", name="Night mode", exact=True)
-    root = page.locator("html")
-    expect(toggle).to_have_attribute("aria-pressed", "false")
-    expect(root).to_have_css("color-scheme", "light")
-    page.emulate_media(color_scheme="dark")
-    expect(toggle).to_have_attribute("aria-pressed", "true")
-    expect(root).to_have_css("color-scheme", "dark")
-    screenshot(page, "jam-night")
-    toggle.press("Space")
-    expect(root).to_have_css("color-scheme", "light")
-    page.emulate_media(color_scheme="light")
-    toggle.click()
-    expect(toggle).to_have_attribute("aria-pressed", "true")
-    expect(root).to_have_css("color-scheme", "dark")
-
-    # A saved choice also applies to the page and toolbar before Angular loads.
+def check_saved_theme(page, theme):
+    # A saved choice overrides the device for both page and toolbar before Angular loads.
     shell = page.context.new_page()
+    shell.emulate_media(color_scheme="dark" if theme == "light" else "light")
     shell.route("**/*.js", lambda route: route.abort())
     shell.goto(page.url)
     expect(shell.locator("app-root")).to_be_empty()
-    expect(shell.locator("html")).to_have_css("color-scheme", "dark")
+    expect(shell.locator("html")).to_have_css("color-scheme", theme)
     background = shell.locator("html").evaluate(
         "root => getComputedStyle(root).getPropertyValue('--page').trim()"
     )
@@ -151,6 +137,29 @@ def check_night_mode(page):
         "content", background
     )
     shell.close()
+
+
+def check_night_mode(page):
+    toggle = page.get_by_role("button", name="Night mode", exact=True)
+    root = page.locator("html")
+    header = page.get_by_role("banner")
+    expect(toggle).to_have_attribute("aria-pressed", "false")
+    expect(root).to_have_css("color-scheme", "light")
+    expect(root).to_have_css("background-color", "rgb(245, 246, 247)")
+    expect(header).to_have_css("background-color", "rgb(255, 255, 255)")
+    page.emulate_media(color_scheme="dark")
+    expect(toggle).to_have_attribute("aria-pressed", "true")
+    expect(root).to_have_css("color-scheme", "dark")
+    expect(header).to_have_css("background-color", "rgb(25, 25, 29)")
+    screenshot(page, "jam-night")
+    toggle.press("Space")
+    expect(root).to_have_css("color-scheme", "light")
+    check_saved_theme(page, "light")
+    page.emulate_media(color_scheme="light")
+    toggle.click()
+    expect(toggle).to_have_attribute("aria-pressed", "true")
+    expect(root).to_have_css("color-scheme", "dark")
+    check_saved_theme(page, "dark")
 
 
 def check_test_reset(page, api, credential):
@@ -306,6 +315,14 @@ def check_integrations(page, api, credential):
     expect(page.locator(".source strong")).to_have_text("test_score.py")
     assert credential not in page.content()
     screenshot(page, "docs-python")
+    mode = page.get_by_role("button", name="Night mode", exact=True)
+    mode.click()
+    expect(page.locator("html")).to_have_css("color-scheme", "light")
+    expect(page.locator(".source")).to_have_css(
+        "background-color", "rgb(233, 235, 238)"
+    )
+    screenshot(page, "docs-python-light")
+    mode.click()
     topics = page.locator("#api-topics")
     topics.get_by_role("link", name="Limits and errors").click()
     expect(page.locator("#errors")).to_contain_text("error.retry_after")
