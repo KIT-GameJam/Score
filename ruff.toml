@@ -1,8 +1,9 @@
-# Keep local development working on 3.14. Games can run older Python.
+# Keep local development working on 3.14. Games and hosts can run older Python.
 target-version = "py314"
 
 [per-file-target-version]
 "integrations/templates/python/score.py" = "py310"
+"scripts/setup.py" = "py310"
 
 [lint.per-file-ignores]
 # Django consumes Meta lists as model metadata and serializes them in migrations.

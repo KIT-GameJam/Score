@@ -1,5 +1,9 @@
 # Deploy Score on one Linux server
 
+For a new server, follow [Host a jam](host-a-jam.md) to generate `.env`,
+create a jam and test a score. The steps below cover manual setup and
+maintenance.
+
 The [Compose project](../compose.yaml) runs PostgreSQL 19, a one-shot
 schema setup job, Gunicorn and Caddy. Caddy serves the compiled Angular
 site and forwards the website API, admin and game API to Django. Only
@@ -21,9 +25,9 @@ The new database starts empty unless you restore a backup.
    one already exists. This example uses a POSIX shell and OpenSSL.
 
 ```sh
-umask 077
 (
   set -euC
+  umask 077
   secret=$(openssl rand -hex 48)
   password=$(openssl rand -hex 32)
   {
@@ -48,30 +52,33 @@ docker compose exec app python manage.py check --deploy --fail-level WARNING
 docker compose exec app python manage.py createsuperuser
 ```
 
-The migration service should exit successfully. On a fresh database Django
-creates the initial schema for the custom user, scores, moderation, admin and
-sessions. A database from the previous admin skeleton needs a separate fresh
-volume. Preserve any previous data before making schema changes during 0.1.0.
+The migration service should exit successfully. Caddy may need a little
+longer to obtain certificates after Compose reports a healthy stack.
+On a fresh database Django creates the initial schema for the custom user,
+scores, moderation, admin and sessions. A database from the previous admin
+skeleton needs a separate fresh volume. Preserve any previous data before
+making schema changes during 0.1.0.
 
 ## Organizer access and sign-in
 
-Open `https://<SITE_HOST>/admin/`, sign in as the new administrator and
-create a jam. Visit `/dashboard` on that host to try the developer workflow
-using the same session. To delegate global administration, create a group
+Open `https://<SITE_HOST>/admin/` and sign in as the new administrator.
+[Create a jam and register a game](host-a-jam.md#create-a-jam-and-register-a-game)
+in the same browser. To delegate global administration, create a group
 with the `moderation.manage_results` permission and give its members staff
 access. See [moderation and export](specs/07-moderation.md).
 
-For developer sign-in, register an
-[itch.io OAuth application](https://itch.io/docs/api/oauth) with
-`https://<SITE_HOST>/auth/callback` as its exact callback URL. Put the
-application's client ID in `ITCH_CLIENT_ID` and run
-`docker compose up --build --wait` again. Use a separate client for local
+To enable developer sign-in now or later, register an application in
+[itch.io OAuth settings](https://itch.io/user/settings/oauth-apps) with
+`https://<SITE_HOST>/auth/callback` as its exact callback URL. In `.env`,
+set `ITCH_CLIENT_ID` to the application's client ID and run
+`docker compose up --wait` again. Use a separate client for local
 development with the callback `http://localhost:4200/auth/callback`.
 Django's development server reads the client ID from the process environment.
 
-Score uses the authorization code flow with PKCE and requests only
-`profile:me`. The callback checks the session state, exchanges the code
-and reads the [public profile](https://itch.io/docs/api/serverside).
+Score uses the [authorization code flow](https://itch.io/docs/api/oauth)
+with PKCE and requests only `profile:me`. The callback checks the session
+state, exchanges the code and reads the
+[public profile](https://itch.io/docs/api/serverside).
 Score retains the numeric itch.io identity and username, then discards the
 access token. Neither an itch.io API key nor a client secret is needed.
 Leaving the client ID blank disables the sign-in link. Public standings,
@@ -84,8 +91,9 @@ admin and key-authenticated games continue to work.
 - On the game host, `GET /health` returns `{"status":"ok"}`. The paths
   `/admin/` and `/api/session` return 404. An unauthenticated
   `GET /v1/player?name=Alex` returns 401 with code `invalid_key`.
-- In a separate browser session, sign in through itch.io, register a test
-  game and create a development key. Use the
+- If itch.io sign-in is enabled, try it in a separate browser session.
+  Register a game and create a development key.
+- Use a development key with the
   [browser fixture](../integrations/testing.md#https-and-itchio-release-check).
   Check that development results never appear on public pages. Revoke
   temporary keys after testing.
