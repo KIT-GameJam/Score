@@ -5,21 +5,19 @@ the server's public IPv4 address, SSH access and permission to run Docker.
 
 ## 1. Choose the website and API hostnames
 
-Pick two unused names under a domain you control, or ask your club or
-university for two subdomains. **Leave DNS unchanged until step 3.**
-Write down your own values for the examples below.
+Open the DNS control panel for our domain and pick two unused hostnames.
+If `api.example.org` already serves another app, try `api.score.example.org`.
+**Leave DNS unchanged until step 3.**
 
-| What you need | Example | Where to find it |
-| --- | --- | --- |
-| Domain you can use | `example.org` | Your DNS provider or your organization's IT team |
-| Website and dashboard | `score.example.org` | Choose a name people can share |
-| Game API | `api.example.org` | Choose a separate address for score submissions |
-| Server's public IPv4 address | `192.0.2.42` | Your server provider's networking page |
+| What to write down | Example |
+| --- | --- |
+| Domain | `example.org` |
+| Website and dashboard | `score.example.org` |
+| Game API | `api.example.org` |
+| Server's public IPv4 address | `192.0.2.42` |
 
-Check the existing records in the DNS control panel or ask IT. If
-`api.example.org` already serves another app, try `api.score.example.org`.
-Use your own names and public IP throughout. The examples are reserved
-for documentation.
+Find the public IPv4 address on the server provider's networking page.
+Replace the example names and IP address throughout this guide.
 
 ## 2. Check the server
 
@@ -58,23 +56,12 @@ SSH access. Leave the database port closed to the public.
 
 ## 3. Add the DNS records
 
-Now connect both names to the server. An **A record** tells browsers
-and games which IPv4 address to reach. Caddy uses the requested hostname
-to tell the website and the API apart.
+Back in the DNS control panel, add one **A record** for each hostname
+from step 1. Both point to the same server. Caddy uses the hostname to
+route requests to the website or the API.
 
-**If someone else manages DNS**, send them this request with your values,
-then skip to [Check DNS](#check-dns) once they confirm.
-
-> Could you check whether `score.example.org` and `api.example.org` are
-> available? If either is taken, please leave both unchanged and let me
-> know. Otherwise, please create public A records for both names pointing
-> to `192.0.2.42`. The server needs to receive traffic directly on TCP
-> ports 80 and 443.
-
-**If you manage DNS**, open the records for `example.org` at its DNS
-provider. Add two new records. Leave the domain root (`@`), `www` and
-mail records alone. Keep the default TTL (cache time), or enter `300`
-seconds if a number is required.
+Leave the domain root (`@`), `www` and mail records alone. Keep the
+default TTL (cache time), or enter `300` seconds if a number is required.
 
 | Type | Name / Host | Value / IPv4 address | Resulting hostname |
 | --- | --- | --- | --- |
