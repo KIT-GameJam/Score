@@ -21,29 +21,38 @@ The new database starts empty unless you restore a backup.
    [configure and check DNS](setup.md#3-add-the-dns-records).
    Make TCP ports 80 and 443 reachable for
    [Caddy's automatic HTTPS](https://caddyserver.com/docs/automatic-https).
-3. From the repository root, create a private `.env` file. Skip this step if
-   one already exists. This example uses a POSIX shell and OpenSSL.
+3. [Register the itch.io OAuth application](setup.md#register-the-itchio-oauth-application)
+   for developer sign-in. Use `https://<SITE_HOST>/` as the homepage and
+   `https://<SITE_HOST>/auth/callback` as the callback. Copy the **Client ID**.
+4. From the repository root, create a private `.env` file with a POSIX
+   shell and OpenSSL. Replace the example hosts before running the block
+   and paste the required Client ID at the prompt. If `.env` exists,
+   check its `ITCH_CLIENT_ID` directly and keep the existing secrets.
 
 ```sh
 (
   set -euC
   umask 077
+  printf 'itch.io client ID: '
+  IFS= read -r client
+  case "$client" in
+    ''|*[!a-zA-Z0-9._-]*) echo 'Enter the itch.io Client ID.' >&2; exit 1 ;;
+  esac
   secret=$(openssl rand -hex 48)
   password=$(openssl rand -hex 32)
   {
     echo 'SITE_HOST=score.example.org'
     echo 'API_HOST=api.example.org'
-    echo 'ITCH_CLIENT_ID='
+    printf 'ITCH_CLIENT_ID=%s\n' "$client"
     printf 'DJANGO_SECRET_KEY=%s\n' "$secret"
     printf 'POSTGRES_PASSWORD=%s\n' "$password"
   } > .env
 )
 ```
 
-Replace the example hosts with your DNS names. Use bare hostnames without
-schemes, ports or paths. Keep the two random values private and stable
-between deployments. Compose reads the file. Shell variables of the same
-name take precedence. Run the following in a shell without stale overrides.
+Keep the two random values private and stable between deployments.
+Compose reads the file. Shell variables of the same name take precedence.
+Run the following in a shell without stale overrides.
 
 ```sh
 docker compose config --quiet
@@ -66,13 +75,13 @@ To delegate moderation, create a group with the `moderation.manage_results`
 permission and give its members staff access. See
 [moderation and export](specs/07-moderation.md).
 
-To enable developer sign-in now or later, register an application in
-[itch.io OAuth settings](https://itch.io/user/settings/oauth-apps) with
-`https://<SITE_HOST>/auth/callback` as its exact callback URL. In `.env`,
-set `ITCH_CLIENT_ID` to the application's client ID and run
-`docker compose up --wait` again. Use a separate client for local
-development with the callback `http://localhost:4200/auth/callback`.
-Django's development server reads the client ID from the process environment.
+Developer sign-in requires the OAuth application's Client ID. After
+changing `ITCH_CLIENT_ID` in `.env`, run `docker compose up --wait` again
+and [verify sign-in](setup.md#7-verify-the-installation).
+
+For local development, register a separate OAuth application with the
+callback `http://localhost:4200/auth/callback`. Set `ITCH_CLIENT_ID` in
+the process environment before starting Django's development server.
 
 Score uses the [authorization code flow](https://itch.io/docs/api/oauth)
 with PKCE and requests only `profile:me`. The callback checks the session
@@ -80,8 +89,6 @@ state, exchanges the code and reads the
 [public profile](https://itch.io/docs/api/serverside).
 Score retains the numeric itch.io identity and username, then discards the
 access token. Neither an itch.io API key nor a client secret is needed.
-Leaving the client ID blank disables the sign-in link. Public standings,
-admin and key-authenticated games continue to work.
 
 ## Acceptance checks
 
