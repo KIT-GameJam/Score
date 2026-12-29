@@ -6,15 +6,16 @@ to 100 points per game and see their progress, personal bests and
 achievements without registering. Developers sign in with itch.io.
 Organizers create jams and moderate results in Django admin.
 
-To add scores to a game, follow the
-[Godot, Unity, Unreal or Python guide](integrations/README.md).
-The dashboard provides a single file for each engine and a game key.
-For other engines, see the [HTTP API](docs/specs/04-game-api.md).
+- **[Host a jam](docs/host-a-jam.md)** — Set up a Linux server and submit your first test score.
+- **[Add scores to a game](integrations/README.md)** — Use Godot, Unity, Unreal, Python or the [HTTP API](docs/specs/04-game-api.md).
+- **[Develop locally](#development)** — Run Django and Angular on your computer.
+
+## Project resources
 
 - [Concept](CONCEPT.md)
 - [Feature specifications and acceptance checks](docs/specs/README.md)
 - [Architecture](ARCHITECTURE.md)
-- [Linux deployment and itch.io setup](docs/deployment.md)
+- [Manual deployment, itch.io setup and backups](docs/deployment.md)
 - [Contributing and required bot attribution](CONTRIBUTING.md)
 - [Implementation issues](https://github.com/KIT-GameJam/Score/issues)
 
@@ -125,13 +126,18 @@ also clears participation in the selected game and environment.
 ruff check .
 ruff format --check .
 python scripts/check_docs.py
+python tests/test_setup.py
 python manage.py makemigrations --check --dry-run
 python manage.py test
 docker build --target checks ./frontend
 ```
 
+The setup tests need Docker and Compose. They run in temporary directories
+and leave the project's `.env` untouched.
+
 [CI](.github/workflows/ci.yml) runs these checks on pull requests and pushes
-to main. It validates Compose and Caddy, builds the Docker images, starts
+to main. It generates a disposable `.env` with the setup script, validates
+Compose and Caddy, builds the Docker images, starts
 the app with a disposable PostgreSQL database and runs Django checks and
 tests, including the admin login page and its collected stylesheet. It
 type-checks and tests Angular, builds the website for Caddy and runs

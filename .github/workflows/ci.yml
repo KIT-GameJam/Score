@@ -17,9 +17,6 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env:
-      SITE_HOST: score.example.org
-      API_HOST: api.example.org
     steps:
       - uses: actions/checkout@v7
         with:
@@ -33,10 +30,11 @@ jobs:
           ruff check .
           ruff format --check .
           python scripts/check_docs.py
-      - name: Configure disposable database and Django credentials
+      - name: Configure a fresh installation and rerun setup
+        id: setup
         run: |
-          echo "DJANGO_SECRET_KEY=$(openssl rand -hex 48)" >> "$GITHUB_ENV"
-          echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+          python tests/test_setup.py
+          printf 'score.example.org\napi.example.org\n\n' | python scripts/setup.py
       - name: Type-check and test Angular with the locked frontend dependencies
         run: docker build --target checks ./frontend
       - name: Build Angular and validate deployment configuration
@@ -66,5 +64,5 @@ jobs:
           python -m playwright install --with-deps chromium --only-shell
           python tests/browser/smoke.py
       - name: Show service logs on failure
-        if: failure() && env.POSTGRES_PASSWORD != ''
+        if: failure() && steps.setup.outcome == 'success'
         run: docker compose logs --no-color --tail 80 db migrate app
