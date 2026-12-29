@@ -1,0 +1,18 @@
+# Use the deployment stack without publishing any ports or routing traffic out.
+services:
+  db:
+    command: postgres -c shared_preload_libraries=pg_stat_statements
+  proxy:
+    ports: !reset []
+    healthcheck:
+      test: ["CMD-SHELL", "test -s /data/caddy/pki/authorities/local/root.crt"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+    networks:
+      default:
+        aliases: [score.localhost, api.localhost]
+
+networks:
+  default:
+    internal: true

@@ -14,6 +14,7 @@ def main():
         *ROOT.glob("*.md"),
         *(ROOT / "docs").rglob("*.md"),
         *(ROOT / "integrations").rglob("*.md"),
+        *(ROOT / "tests").rglob("*.md"),
         *(ROOT / "frontend").glob("*.md"),
     ]:
         source = path.read_text(encoding="utf-8")
