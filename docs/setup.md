@@ -2,8 +2,8 @@
 
 This guide covers a fresh installation on one Linux server. You'll need
 its public IPv4 address, SSH access, permission to run Docker and access
-to the domain's DNS settings. Docker Compose runs the website, API and PostgreSQL
-database together.
+to the domain's DNS settings. You'll also need an itch.io account to
+register the OAuth application for developer sign-in.
 
 For an existing installation, see [Updates and recovery](deployment.md#updates-and-recovery).
 
@@ -149,32 +149,44 @@ cd Score
 python3 scripts/setup.py
 ```
 
-Setup checks Docker and Compose, then asks for three values. Enter the
-hostnames exactly as you checked them in DNS, without `https://`, ports
-or paths.
+Setup checks Docker and Compose, then asks for the two hostnames. Enter
+the names you checked in DNS, without `https://`, ports or paths.
 
 | Prompt | Example | Used for |
 | --- | --- | --- |
 | Website hostname | `score.example.org` | Website, dashboard, admin and sign-in |
 | API hostname | `api.example.org` | Game requests and the database health check |
-| itch.io client ID | Press Enter to skip | Developer sign-in through itch.io |
 
-### Optional itch.io sign-in
+The script prints the homepage and callback URLs. Leave the terminal
+open at the **itch.io client ID** prompt while you register the application.
 
-Setup prints the two URLs below before asking for the client ID.
-To enable sign-in now, create an application in
-[itch.io OAuth settings](https://itch.io/user/settings/oauth-apps).
-Use the URLs printed for the **website** host.
+### Register the itch.io OAuth application
 
-| Field | Example |
-| --- | --- |
-| Application name | `Score` |
-| Homepage URL | `https://score.example.org/` |
-| Authorization callback URL | `https://score.example.org/auth/callback` |
+Score requires an **itch.io OAuth Client ID** so developers can sign in
+to the dashboard. Register one application for this Score installation.
 
-Copy the application's **Client ID** into the prompt. Score needs no
-client secret. Leaving the ID blank disables itch.io sign-in. The local
-administrator account works either way.
+1. Sign in to itch.io with the account that will manage the application.
+2. Open [Settings → OAuth applications](https://itch.io/user/settings/oauth-apps).
+   Create a new application, or open the existing Score application to
+   check its settings.
+3. Use the **website hostname** for both URLs. The setup script prints
+   them for you. The callback must end in `/auth/callback` without a
+   trailing slash.
+
+   | itch.io field | Example |
+   | --- | --- |
+   | Application name | `Score` |
+   | Homepage URL | `https://score.example.org/` |
+   | Application description | Sign in to Score to manage your game and its leaderboards. |
+   | Authorization callback URL | `https://score.example.org/auth/callback` |
+
+4. Save the application. On its details page, copy the value labeled
+   **Client ID** above **Login URL**.
+5. Paste just the ID at the **itch.io client ID** prompt and press Enter.
+
+Score requests access only to the developer's
+[public profile](https://itch.io/docs/api/oauth) (`profile:me`). You don't
+need an API key or client secret.
 
 ### What the script saves
 
@@ -233,17 +245,21 @@ isn't ready, wait a moment and retry.
 | `https://score.example.org/` | The public site loads over HTTPS. |
 | `https://api.example.org/health` | `{"status": "ok"}` confirms the API can query PostgreSQL. |
 | `https://score.example.org/admin/` | You can sign in with the administrator account you just created. |
-| `https://score.example.org/api/session` | `api_base_url` is `https://api.example.org/v1`. `login_available` is true if you set a client ID. |
+| `https://score.example.org/api/session` | `api_base_url` is `https://api.example.org/v1` and `login_available` is `true`. |
 
-If you enabled itch.io, open `https://score.example.org/dashboard` in a
-private browser window. Sign in with itch.io and check that the dashboard
-shows your username.
+Setup checks the ID's format. To verify it with itch.io, open
+`https://score.example.org/dashboard` in a private browser window so
+your admin session doesn't bypass sign-in.
+Choose **Sign in with itch.io**, authorize Score and check that the
+dashboard shows your itch.io username.
 
 ## Changing the configuration
 
-To enable itch.io later, [register the application](#optional-itchio-sign-in)
-and put its client ID after `ITCH_CLIENT_ID=` in `.env`. Check the file
-and apply the change from the `Score` directory.
+If an existing `.env` has a missing or incorrect client ID, setup leaves
+the file untouched. [Check the OAuth application](#register-the-itchio-oauth-application)
+and edit `ITCH_CLIENT_ID` in `.env`. If you change the website hostname,
+update both URLs on itch.io too. Check the file and apply the changes
+from the `Score` directory.
 
 ```bash
 python3 scripts/setup.py

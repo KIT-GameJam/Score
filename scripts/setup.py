@@ -1,4 +1,7 @@
-"""Create a private .env for Score. See docs/setup.md for the installation guide."""
+"""Create a private .env for Score with two hostnames and an itch.io OAuth client ID.
+
+See docs/setup.md for the installation guide.
+"""
 
 import argparse
 import json
@@ -21,6 +24,7 @@ OVERRIDES = (
     "COMPOSE_ENV_FILES",
 )
 LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
+CLIENT_ID = re.compile(r"[a-zA-Z0-9._-]+")
 
 
 def docker(*args, error):
@@ -64,19 +68,28 @@ def ask_host(prompt, example, other=None):
             return host
 
 
+def show_itch_settings(site):
+    print(
+        "\nCreate or open the Score application at https://itch.io/user/settings/oauth-apps"
+    )
+    print("  Application name: Score")
+    print(f"  Homepage URL: https://{site}/")
+    print(f"  Authorization callback URL: https://{site}/auth/callback")
+    print("Save the application and copy its Client ID.")
+
+
 def ask_settings():
     site = ask_host("Website hostname", "score.example.org")
     api = ask_host("API hostname", "api.example.org", site)
-    print(
-        "\nFor developer sign-in, register an app at https://itch.io/user/settings/oauth-apps"
-    )
-    print(f"Homepage URL: https://{site}/")
-    print(f"Authorization callback URL: https://{site}/auth/callback")
+    show_itch_settings(site)
     while True:
-        client = input("itch.io client ID (Enter to skip): ").strip()
-        if not client or re.fullmatch(r"[a-zA-Z0-9._-]+", client):
+        client = input("itch.io client ID (required): ").strip()
+        if CLIENT_ID.fullmatch(client):
             break
-        print("Copy just the Client ID from itch.io.")
+        if not client:
+            print("Developer sign-in requires an itch.io client ID.")
+        else:
+            print("Copy only the value labeled Client ID on itch.io.")
 
     return (
         f"SITE_HOST={site}\n"
@@ -108,6 +121,11 @@ def check_config(path):
     if not valid_host(site) or not valid_host(api) or site == api:
         raise SystemExit(
             "Set two different DNS names for SITE_HOST and API_HOST in .env."
+        )
+    if not CLIENT_ID.fullmatch((env.get("ITCH_CLIENT_ID") or "").strip()):
+        show_itch_settings(site)
+        raise SystemExit(
+            "Set ITCH_CLIENT_ID in .env to the application's Client ID and rerun setup."
         )
     if len(secret) < 50 or secret.startswith("django-insecure-"):
         raise SystemExit("Check DJANGO_SECRET_KEY in .env. See docs/deployment.md.")

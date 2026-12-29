@@ -34,7 +34,7 @@ jobs:
         id: setup
         run: |
           python tests/test_setup.py
-          printf 'score.example.org\napi.example.org\n\n' | python scripts/setup.py
+          printf 'score.example.org\napi.example.org\nscore-test-client\n' | python scripts/setup.py
       - name: Type-check and test Angular with the locked frontend dependencies
         run: docker build --target checks ./frontend
       - name: Build Angular and validate deployment configuration

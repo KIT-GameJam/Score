@@ -49,15 +49,21 @@ class SetupTests(unittest.TestCase):
         return result.stdout + result.stderr
 
     def test_create_and_rerun(self):
-        out = self.run_setup(" Score.Example.org \napi.example.org\n\n")
+        out = self.run_setup(
+            " Score.Example.org \napi.example.org\n score-test-client \n"
+        )
         original = self.path.read_bytes()
         settings = dict(line.split("=", 1) for line in original.decode().splitlines())
         self.assertEqual(settings.keys(), self.keys)
         self.assertEqual(settings["SITE_HOST"], "score.example.org")
         self.assertEqual(settings["API_HOST"], "api.example.org")
-        self.assertEqual(settings["ITCH_CLIENT_ID"], "")
-        self.assertLess(
-            out.index("https://score.example.org/auth/callback"), out.index("client ID")
+        self.assertEqual(settings["ITCH_CLIENT_ID"], "score-test-client")
+        before_prompt = out[: out.index("itch.io client ID (required)")]
+        self.assertIn("https://itch.io/user/settings/oauth-apps", before_prompt)
+        self.assertIn("Homepage URL: https://score.example.org/", before_prompt)
+        self.assertIn(
+            "Authorization callback URL: https://score.example.org/auth/callback\n",
+            before_prompt,
         )
         if os.name == "posix":
             self.assertEqual(stat.S_IMODE(self.path.stat().st_mode), 0o600)
@@ -71,10 +77,13 @@ class SetupTests(unittest.TestCase):
                 self.assertFalse(settings[key] in output)
 
     def test_retry_invalid_answers(self):
-        self.run_setup(
+        out = self.run_setup(
             "https://demo.org\ndemo.org:443\n127.0.0.1\ntwo..dots\ndemo.org\n"
-            "DEMO.ORG\napi.example.org\n${BAD}\nclient-123\n"
+            "DEMO.ORG\napi.example.org\n\nhttps://itch.io/user/oauth?client_id=bad\n"
+            "${BAD}\nclient-123\n"
         )
+        self.assertIn("requires an itch.io client ID", out)
+        self.assertIn("Copy only the value labeled Client ID", out)
         self.assertTrue(
             self.path.read_text().startswith(
                 "SITE_HOST=demo.org\nAPI_HOST=api.example.org\nITCH_CLIENT_ID=client-123\n"
@@ -85,9 +94,35 @@ class SetupTests(unittest.TestCase):
         self.assertIn("cancelled", self.run_setup("score.example.org\n", success=False))
         self.assertFalse(list(self.root.glob(".env*")))
 
+    def test_blank_client_id_cannot_complete_setup(self):
+        out = self.run_setup("example.org\napi.example.org\n \t\n\n", success=False)
+        self.assertIn("requires an itch.io client ID", out)
+        self.assertNotIn("Start Score", out)
+        self.assertFalse(list(self.root.glob(".env*")))
+
+    def test_existing_file_requires_client_id_without_replacing_secrets(self):
+        self.run_setup("board.example.org\napi.example.org\nscore-test-client\n")
+        original = self.path.read_bytes()
+        for line in (
+            b"",
+            b"ITCH_CLIENT_ID=\n",
+            b'ITCH_CLIENT_ID="  "\n',
+            b"ITCH_CLIENT_ID=https://itch.io/\n",
+        ):
+            with self.subTest(line=line):
+                edited = original.replace(b"ITCH_CLIENT_ID=score-test-client\n", line)
+                self.path.write_bytes(edited)
+                out = self.run_setup(success=False)
+                self.assertIn("Set ITCH_CLIENT_ID in .env", out)
+                self.assertIn("https://board.example.org/auth/callback", out)
+                self.assertNotIn("Start Score", out)
+                self.assertTrue(self.path.read_bytes() == edited)
+
     def test_failed_validation_leaves_no_secrets(self):
         (self.root / "compose.yaml").write_text("services: []\n")
-        out = self.run_setup("score.example.org\napi.example.org\n\n", success=False)
+        out = self.run_setup(
+            "score.example.org\napi.example.org\nscore-test-client\n", success=False
+        )
         self.assertIn("Compose could not validate", out)
         self.assertFalse(list(self.root.glob(".env*")))
 
