@@ -18,8 +18,9 @@ The new database starts empty unless you restore a backup.
 1. Install Docker Engine and the Docker Compose plugin. Use a fresh checkout
    of this repository. No host Python, Node.js or database installation is
    needed for the deployed services.
-2. Point two distinct public DNS names at the server. Keep their IPv4 and
-   any IPv6 records in sync. Make TCP ports 80 and 443 reachable for
+2. [Choose two unused names](host-a-jam.md#1-choose-the-website-and-api-hostnames) and
+   [configure and check DNS](host-a-jam.md#3-add-the-dns-records).
+   Make TCP ports 80 and 443 reachable for
    [Caddy's automatic HTTPS](https://caddyserver.com/docs/automatic-https).
 3. From the repository root, create a private `.env` file. Skip this step if
    one already exists. This example uses a POSIX shell and OpenSSL.
@@ -61,9 +62,9 @@ making schema changes during 0.1.0.
 
 ## Organizer access and sign-in
 
-Open `https://<SITE_HOST>/admin/` and sign in as the new administrator.
-[Create a jam and register a game](host-a-jam.md#create-a-jam-and-register-a-game)
-in the same browser. To delegate global administration, create a group
+Sign in at `https://<SITE_HOST>/admin/` with the administrator you created.
+Follow the browser instructions in [Create a practice jam](host-a-jam.md#6-create-a-practice-jam)
+to register a game. To delegate global administration, create a group
 with the `moderation.manage_results` permission and give its members staff
 access. See [moderation and export](specs/07-moderation.md).
 
