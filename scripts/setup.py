@@ -1,4 +1,4 @@
-"""Create a private .env for Score. See docs/host-a-jam.md for the full guide."""
+"""Create a private .env for Score. See docs/setup.md for the installation guide."""
 
 import argparse
 import json
