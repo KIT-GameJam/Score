@@ -128,10 +128,6 @@ docker build --target checks ./frontend
 The setup tests need Docker and Compose. They run in temporary directories
 and leave the project's `.env` untouched.
 
-The [local load test](tests/load/README.md) simulates 40 games and 500
-players. See the [results](tests/load/results.md) for leaderboard and
-game API timings on two and four logical CPUs.
-
 [CI](.github/workflows/ci.yml) runs these checks on pull requests and pushes
 to main. It generates a disposable `.env` with the setup script, validates
 Compose and Caddy, builds the Docker images, starts
@@ -142,6 +138,10 @@ type-checks and tests Angular, builds the website for Caddy and runs
 HTTPS with separate origins. It uses a standard Ubuntu runner without
 deployment credentials. Real itch.io and engine exports need the separate
 [release checks](integrations/testing.md#https-and-itchio-release-check).
+
+Run the [local load test](tests/load/README.md) manually to simulate 40
+games and 500 players. See the [results](tests/load/results.md) for
+leaderboard and game API timings on two and four logical CPUs.
 
 The deployment check fails on warnings. HSTS applies to the configured
 hosts only. Revisit subdomain coverage and preload when the deployment

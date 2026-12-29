@@ -346,15 +346,15 @@ def verify(jam, keys, tls, best, earned):
         if highscore is not None:
             boards[game][name] = highscore
     status, board = fetch(Call("jam", f"/api/jams/{jam}"), keys, tls)
-    assert status == 200 and board["standings"] == list(ranked(totals, "total")), (
-        "Incorrect standings"
-    )
+    assert status == 200, f"Could not read jam standings: {status}"
+    assert board["standings"] == list(ranked(totals, "total")), "Incorrect standings"
     assert {g["id"]: g["player_count"] for g in board["games"]} == counts
     for game in keys:
         status, detail = fetch(Call("game", f"/api/games/{game}"), keys, tls)
-        assert status == 200 and detail["entries"] == list(
-            ranked(boards[game], "value")
-        ), f"Game {game} differs"
+        assert status == 200, f"Could not read game {game}: {status}"
+        assert detail["entries"] == list(ranked(boards[game], "value")), (
+            f"Game {game} differs"
+        )
     print(
         f"Verified {len(totals)} totals and ranks, {len(keys)} game boards, {len(best)} participations, {len(earned)} unlocks."
     )
@@ -396,6 +396,9 @@ def run(profile, seconds):
         f"{profile}: {tabs} tabs, {rate} API calls/s, {len(best)} initial participations, {seconds}s"
     )
     verify(jam, keys, tls, best, earned)
+    # The worker threads use their own connections. Reconnect for the final
+    # checks instead of leaving the verifier's socket idle for up to 10 minutes.
+    client_for(SITE, tls).close()
     before = sql_stats()
     sent, skipped, duration = drive(profile, seconds, jam, keys, names, tls)
     sql_report(before, sql_stats(), duration)
