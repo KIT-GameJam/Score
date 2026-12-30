@@ -130,7 +130,7 @@
               [readOnly]="store.busy()"
             ></textarea>
           </label>
-          @if (!current.original && atLimit()) {
+          @if (!current.original && atLimit() && store.notice()?.error !== 'achievement_limit') {
             <small class="problem" role="alert">{{ t().errors.achievement_limit }}</small>
           }
           <div class="row">

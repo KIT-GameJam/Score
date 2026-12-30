@@ -3,9 +3,11 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { routes } from '../app.routes';
 import { LanguageService } from '../language';
+import { NotFound } from './status';
 
 const jam = { id: 8, name: 'Spring Jam', total: 0 };
 const game = { id: 3, title: 'Racer', unit: 'time_ms', direction: 'lower' };
@@ -207,6 +209,30 @@ describe('public pages', () => {
     expect(search.value).toBe('A');
     expect(page().querySelector('tbody a')?.textContent).toBe('ADA');
     expect(TestBed.inject(Router).url).toBe('/jams/8?page=2&q=A');
+    http.expectNone('/api/jams/8?q=ALEX');
+  });
+
+  it('does not let a debounced search cancel navigation while the dashboard loads', async () => {
+    const router = TestBed.inject(Router);
+    const chunk = new Subject<typeof NotFound>();
+    const loadComponent = vi.fn(() => chunk);
+    router.resetConfig(
+      router.config.map((route) =>
+        route.path === 'dashboard/jams/:jam' ? { ...route, loadComponent } : route,
+      ),
+    );
+    await harness.navigateByUrl('/jams/8');
+    next('/api/jams/8', { ...jam, games: [], total: 4, standings });
+    const search = page().querySelector('input')!;
+    search.value = 'ALEX';
+    search.dispatchEvent(new Event('input'));
+    const leaving = router.navigateByUrl('/dashboard/jams/8');
+    await expect.poll(() => loadComponent.mock.calls.length).toBe(1);
+    vi.advanceTimersByTime(250);
+    chunk.next(NotFound);
+    chunk.complete();
+    expect(await leaving).toBe(true);
+    expect(router.url).toBe('/dashboard/jams/8');
     http.expectNone('/api/jams/8?q=ALEX');
   });
 
