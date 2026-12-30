@@ -80,6 +80,10 @@ Web builds read the key from the file. The editor and desktop builds
 check `SCORE_API_KEY` first. If a key works in the editor but fails in
 the browser, check the file and rebuild.
 
+The callback runs even if the object that started the coroutine is
+destroyed. Before updating a menu, check that it still exists with
+`if (!this) return;` or check the target widget directly.
+
 ## Unreal Engine 5.4+
 
 Use an actor in your level with a C++ class. This client targets desktop builds.
@@ -126,7 +130,8 @@ Put `score.py` next to your main script. Set the environment variable
 load it before the first call. The client uses the Python standard library
 and does not run in a browser.
 
-Save this as `test_score.py` in the same directory and run `python test_score.py`.
+Save this terminal example as `test_score.py` in the same directory and run
+`python test_score.py`.
 
 ```python
 import asyncio
@@ -144,7 +149,14 @@ except score.ScoreError as error:
     print(error.code)
 ```
 
-Use the other Python examples inside `main()` or another async function.
+**Keep `asyncio.run()` out of the game loop.** It waits for the response
+and can freeze a frame for over ten seconds during an outage. In a game
+that already runs asyncio, schedule the request once at the end of a
+level with `pending = asyncio.create_task(score.progress("Alex", 75))`.
+Keep the task and check `pending.done()` on later frames. Once it’s done,
+read `pending.result()` inside a `try` block and catch `score.ScoreError`.
+For a synchronous game loop, run the terminal example’s async call on a
+worker thread.
 
 ## Check the result
 

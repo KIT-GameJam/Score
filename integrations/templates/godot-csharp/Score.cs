@@ -12,6 +12,7 @@
 
 #nullable enable
 using System;
+using System.Linq;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
@@ -82,7 +83,7 @@ public static class Score
         string key = Environment.GetEnvironmentVariable("SCORE_API_KEY")?.Trim() ?? "";
         if (key.Length == 0 && Godot.FileAccess.FileExists("res://score.key"))
             key = Godot.FileAccess.GetFileAsString("res://score.key").Trim();
-        if (key.Length == 0 || key.Contains('\n') || key.Contains('\r'))
+        if (key.Length == 0 || key.Any(c => c < '!' || c > '~'))
             throw new Failure("invalid_key");
 
         for (int attempt = 0; attempt < 2; attempt++)

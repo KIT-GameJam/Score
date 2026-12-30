@@ -15,11 +15,13 @@ using System.Collections;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Networking;
 
 /// <summary>Run a request with <c>StartCoroutine</c> to receive a <see cref="Reply"/>.</summary>
-/// <remarks>Requests retry once on network or server errors.</remarks>
+/// <remarks>Requests retry once on network or server errors. Callbacks can outlive
+/// the calling object. Check that any scene objects still exist before using them.</remarks>
 public static class Score
 {
     const string ApiBase = "@API_BASE@";
@@ -122,21 +124,33 @@ public static class Score
 
     static IEnumerator Send(string path, Action<Reply> done, object data = null)
     {
+        // Destroying the caller stops its coroutine, but the request still calls done.
+        var pending = SendAsync(path, done, data);
+        while (!pending.IsCompleted) yield return null;
+        pending.GetAwaiter().GetResult();
+    }
+
+    static async Task SendAsync(string path, Action<Reply> done, object data)
+    {
         string key = null;
 #if !UNITY_WEBGL || UNITY_EDITOR
         key = Environment.GetEnvironmentVariable("SCORE_API_KEY")?.Trim();
 #endif
         if (string.IsNullOrEmpty(key))
             key = Resources.Load<TextAsset>("score-key")?.text.Trim();
-        if (string.IsNullOrEmpty(key) || key.Contains("\n") || key.Contains("\r"))
+        if (string.IsNullOrEmpty(key) || !Regex.IsMatch(key, @"\A[!-~]+\z"))
         {
             done(Failure("invalid_key"));
-            yield break;
+            return;
         }
 
         for (int attempt = 0; attempt < 2; attempt++)
         {
-            if (attempt > 0) yield return new WaitForSecondsRealtime(0.5f);
+            if (attempt > 0)
+            {
+                double retryAt = Time.realtimeSinceStartupAsDouble + 0.5;
+                while (Time.realtimeSinceStartupAsDouble < retryAt) await Awaitable.NextFrameAsync();
+            }
             using (var request = new UnityWebRequest(ApiBase + path, data == null ? "GET" : "POST"))
             {
                 request.downloadHandler = new DownloadHandlerBuffer();
@@ -148,12 +162,12 @@ public static class Score
                     request.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(JsonUtility.ToJson(data)));
                     request.SetRequestHeader("Content-Type", "application/json");
                 }
-                yield return request.SendWebRequest();
+                await Awaitable.FromAsyncOperation(request.SendWebRequest());
                 bool offline = request.result == UnityWebRequest.Result.ConnectionError ||
                                request.result == UnityWebRequest.Result.DataProcessingError;
                 if (attempt == 0 && (offline || request.responseCode >= 500)) continue;
                 done(offline ? Failure("network_error") : Decode(request, path));
-                yield break;
+                return;
             }
         }
     }
@@ -170,6 +184,7 @@ void JoinGame(string text, bool playedBefore, System.Action<string> show, bool s
 {
     StartCoroutine(Score.Player(text, player =>
     {
+        if (!this) return; // The menu might be gone.
         if (!player.ok)
         {
             show(player.error.code == "invalid_input"
@@ -183,7 +198,9 @@ void JoinGame(string text, bool playedBefore, System.Action<string> show, bool s
         }
 
         StartCoroutine(Score.Confirm(player.name, reply =>
-            show(reply.ok ? "Playing as " + reply.name : reply.error.code)));
+        {
+            if (this) show(reply.ok ? "Playing as " + reply.name : reply.error.code);
+        }));
     }));
 }
 */
