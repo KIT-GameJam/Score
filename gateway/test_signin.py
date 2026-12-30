@@ -59,6 +59,42 @@ class SignInTests(TestCase):
         self.assertEqual(int(cookie["max-age"]), 600)
         self.assertFalse(Session.objects.filter(pk=old).exists())
 
+    @patch("gateway.itch._profile", return_value=(32, "Ada"))
+    def test_stale_requests_cannot_expire_a_newer_login_cookie(self, profile):
+        cookie = settings.SESSION_COOKIE_NAME
+        self.client.get("/auth/login", **self.site)
+        first = self.client.session
+        old_state = first["itch_login"]["state"]
+        stale = Client()
+        stale.cookies[cookie] = first.session_key
+        self.client.get("/auth/login", **self.site)
+        late = stale.get(
+            "/auth/callback",
+            {"state": old_state, "code": "old"},
+            **self.site,
+        )
+        self.assertNotIn(cookie, late.cookies)
+        profile.assert_not_called()
+
+        pending = self.client.session
+        stale.cookies[cookie] = pending.session_key
+        self.client.get(
+            "/auth/callback",
+            {"state": pending["itch_login"]["state"], "code": "current"},
+            **self.site,
+        )
+        poll = stale.get("/api/session", **self.site)
+        self.assertIsNone(poll.json()["user"])
+        self.assertNotIn(cookie, poll.cookies)
+        self.assertEqual(
+            self.client.get("/api/session", **self.site).json()["user"]["name"], "Ada"
+        )
+        # Explicit logout must still delete the browser cookie and the row.
+        signed_in = self.client.session.session_key
+        logout = self.client.post("/api/logout", **self.site)
+        self.assertEqual(logout.cookies[cookie]["max-age"], 0)
+        self.assertFalse(Session.objects.filter(pk=signed_in).exists())
+
     @patch("gateway.itch._profile")
     def test_admin_sign_in_supersedes_pending_or_cancelled_oauth(self, profile):
         user = User.objects.create_superuser(username="admin", password="test-password")

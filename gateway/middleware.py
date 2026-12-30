@@ -1,10 +1,23 @@
-"""Browser games use explicit keys. Never allow credentialed CORS."""
+"""Website sessions and the cookie-free game API."""
 
+from django.conf import settings
+from django.contrib.sessions.middleware import SessionMiddleware
 from django.http import HttpResponse
 
 from .errors import error
 
 MAX_BODY = 4096
+
+
+class WebsiteSessionMiddleware(SessionMiddleware):
+    def process_response(self, request, response):
+        # A late poll or callback may carry a key already rotated by another
+        # tab. Never send a cookie deletion for a read of a missing session.
+        # Explicit logout calls flush(), which marks the session modified.
+        session = getattr(request, "session", None)
+        if session is not None and not session.modified and session.is_empty():
+            request.COOKIES.pop(settings.SESSION_COOKIE_NAME, None)
+        return super().process_response(request, response)
 
 
 def game_requests(get_response):
