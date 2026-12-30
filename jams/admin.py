@@ -96,4 +96,5 @@ class AchievementAdmin(ManagedAdmin):
 class UnlockAdmin(ManagedAdmin):
     actions = (remove_entry,)
     list_display = ("id", "participation__player", "achievement", "removed_at")
+    list_select_related = ("participation__player", "achievement")
     list_filter = ("achievement__game", "participation__player__environment")

@@ -25,7 +25,8 @@ class Action(models.Model):
     unit = models.CharField(max_length=32, blank=True)
     direction = models.CharField(max_length=6, blank=True)
     # A reset maps participation IDs to previous bests. Removed rows themselves
-    # retain progress and unlocks. No keys or account details belong here.
+    # retain progress and unlocks. A partial undo lists the original IDs it
+    # skipped. No keys or account details belong here.
     snapshot = models.JSONField(default=dict, editable=False)
     reverses = models.OneToOneField(
         "self", models.PROTECT, null=True, blank=True, related_name="reversal"
@@ -40,7 +41,13 @@ class Action(models.Model):
 
     @property
     def affected_count(self):
-        return len((self.reverses if self.reverses_id else self).snapshot)
+        if self.reverses_id:
+            return self.reverses.affected_count - self.skipped_count
+        return len(self.snapshot)
+
+    @property
+    def skipped_count(self):
+        return len(self.snapshot.get("skipped", ()))
 
     def __str__(self):
         label = (

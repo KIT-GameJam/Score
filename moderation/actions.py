@@ -75,10 +75,22 @@ def _confirmation(
         except ValidationError as exc:
             form.add_error(None, exc)
         else:
-            if isinstance(result, Action):
+            if result is None:
                 model_admin.message_user(
-                    request, f"Recorded {result}.", messages.SUCCESS
+                    request, "No matching results to reset.", messages.INFO
                 )
+                return None
+            if isinstance(result, Action):
+                if result.reverses_id and result.scope == Scope.HIGHSCORE:
+                    model_admin.message_user(
+                        request,
+                        f"{result.affected_count} restored, {result.skipped_count} skipped.",
+                        messages.WARNING if result.skipped_count else messages.SUCCESS,
+                    )
+                else:
+                    model_admin.message_user(
+                        request, f"Recorded {result}.", messages.SUCCESS
+                    )
                 return None
             return result
     if isinstance(target, Action):
