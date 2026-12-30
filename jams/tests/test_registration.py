@@ -47,13 +47,33 @@ class RegistrationTests(JamCase):
         for owner in [inactive, AnonymousUser(), None]:
             with self.assertRaises(PermissionDenied):
                 register_game(owner, fresh, "Game")
-        for title in [" ", "x" * 121, "nul\0", None]:
+        for title in [
+            " ",
+            "x" * 121,
+            "nul\0",
+            None,
+            "\u200b\u200d",
+            "\u3164",
+            "\u2800",
+            "\u0301",
+            "ab\u202ecd",
+            "ab\u2066cd",
+        ]:
             with self.assertRaises(ValidationError):
                 register_game(self.owner, fresh, title)
         Jam.objects.filter(pk=fresh.pk).update(removed_at=timezone.now())
         with self.assertRaises(PermissionDenied):
             register_game(self.owner, fresh, "Game")
         self.assertFalse(fresh.games.exists())
+
+    def test_visible_international_titles_and_emoji(self):
+        for title in ["Äpfel", "ゲーム", "👩‍🚀", "مرحبا"]:
+            self.assertEqual(
+                configure_game(self.owner, self.game, "points", title=title).title,
+                title,
+            )
+        with self.assertRaises(ValidationError):
+            save_achievement(self.owner, self.game, "win", "\u200d")
 
     def test_owner_permissions(self):
         raw = rotate_key(self.owner, self.game, DEV)
@@ -114,6 +134,10 @@ class AdminTests(JamCase):
         self.site = {"secure": True, "HTTP_HOST": settings.SITE_HOST}
 
     def test_create_jam_and_game_through_admin(self):
+        hidden = self.client.post(
+            reverse("admin:jams_jam_add"), {"name": "\u200b"}, **self.site
+        )
+        self.assertTrue(hidden.context["adminform"].form.errors)
         response = self.client.post(
             reverse("admin:jams_jam_add"), {"name": "Third"}, **self.site
         )

@@ -8,13 +8,15 @@ from ninja import NinjaAPI
 from ninja.errors import AuthenticationError, HttpError, Throttled
 from ninja.errors import ValidationError as InputError
 
-from jams.services import NameUnavailable
+from jams.services import InvalidKey, NameUnavailable, PlayerLimit
 
 logger = logging.getLogger("django.request")
 
 
-def error(status, code, message):
-    return JsonResponse({"error": {"code": code, "message": message}}, status=status)
+def error(status, code, message, **details):
+    return JsonResponse(
+        {"error": {"code": code, "message": message}, **details}, status=status
+    )
 
 
 def install_handlers(api: NinjaAPI, *, game=False):
@@ -27,12 +29,19 @@ def install_handlers(api: NinjaAPI, *, game=False):
         code = getattr(exc, "code", None)
         if game or not code:
             code = "invalid_input"
+        if code == "board_not_empty":
+            return error(400, code, exc.messages[0], board_locked=True, **exc.params)
         return error(400, code, exc.messages[0])
 
     @api.exception_handler(NameUnavailable)
     def unavailable(request, exc):
         return error(403, "name_unavailable", "Choose another arcade name.")
 
+    @api.exception_handler(PlayerLimit)
+    def full(request, exc):
+        return error(403, "player_limit", "This game has reached its player limit.")
+
+    @api.exception_handler(InvalidKey)
     @api.exception_handler(AuthenticationError)
     def unauthorized(request, exc):
         if game:

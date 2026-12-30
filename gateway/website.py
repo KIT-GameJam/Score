@@ -4,7 +4,7 @@ from typing import Literal
 
 from django.conf import settings
 from django.contrib.auth import logout
-from django.db.models import Exists, OuterRef, Prefetch
+from django.db.models import Count, Exists, OuterRef, Prefetch
 from django.http import Http404, HttpResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404
@@ -102,7 +102,10 @@ def owner_games(owner):
         Game.objects.active()
         .filter(owner=owner)
         .select_related("jam")
-        .annotate(board_locked=Exists(scores))
+        .annotate(
+            board_locked=Exists(scores),
+            achievement_count=Count("achievements"),
+        )
         .prefetch_related(
             Prefetch(
                 "keys",
@@ -129,6 +132,8 @@ def owner_game(game):
         "unit": game.unit,
         "direction": game.direction,
         "board_locked": game.board_locked,
+        "achievement_count": game.achievement_count,
+        "achievement_limit": services.MAX_ACHIEVEMENTS,
         "keys": [
             {"environment": k.environment, "prefix": k.prefix, "active": True}
             for k in game.current_keys

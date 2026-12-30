@@ -11,6 +11,8 @@ from jams import services
 from jams.models import GameKey, Jam, Participation, Player, User
 from jams.tests.base import race
 
+from .game import scope
+
 
 class GameAPITests(TestCase):
     @classmethod
@@ -187,6 +189,82 @@ class GameAPITests(TestCase):
         )
         self.assertTrue(self.get("player?name=KIM").json()["played_this_game"])
 
+    def test_disabled_owner_and_revocation_after_authentication(self):
+        User.objects.filter(pk=self.owner.pk).update(is_active=False)
+        self.assert_error(self.get("achievements"), 401, "invalid_key")
+        self.assert_error(
+            self.post("player/confirm", {"name": "Ada"}), 401, "invalid_key"
+        )
+        User.objects.filter(pk=self.owner.pk).update(is_active=True)
+        services.save_achievement(self.owner, self.game, "win", "Win")
+
+        def revoke_before_write(request):
+            services.revoke_key(self.owner, self.game, "development")
+            return scope(request)
+
+        for path, body in (
+            ("player/confirm", {}),
+            ("progress", {"progress": 10}),
+            ("highscore", {"value": 20}),
+            ("achievement", {"achievement": "win"}),
+        ):
+            key = services.rotate_key(self.owner, self.game, "development")
+            with (
+                self.subTest(path=path),
+                patch("gateway.game.scope", side_effect=revoke_before_write),
+            ):
+                response = self.post(path, {"name": "Ada", **body}, HTTP_X_API_KEY=key)
+                self.assert_error(response, 401, "invalid_key")
+        self.assertFalse(Player.objects.exists())
+
+    def test_player_limit_is_per_game_and_environment_and_keeps_existing_names(self):
+        people = Player.objects.bulk_create(
+            Player(jam=self.jam, name=f"P{i:04}", environment="development")
+            for i in range(999)
+        )
+        Participation.objects.bulk_create(
+            Participation(game=self.game, player=p) for p in people
+        )
+        self.assertEqual(self.post("player/confirm", {"name": "Ada"}).status_code, 200)
+        services.save_achievement(self.owner, self.game, "win", "Win")
+        for path, body in (
+            ("player/confirm", {}),
+            ("progress", {"progress": 10}),
+            ("highscore", {"value": 20}),
+            ("achievement", {"achievement": "win"}),
+        ):
+            with self.subTest(path=path):
+                self.assert_error(
+                    self.post(path, {"name": "New", **body}), 403, "player_limit"
+                )
+                self.assertEqual(
+                    self.post(path, {"name": "ADA", **body}).status_code, 200
+                )
+        self.assertFalse(self.get("player?name=New").json()["exists_in_jam"])
+        self.assertFalse(Player.objects.filter(name="NEW").exists())
+        self.assertEqual(
+            self.post(
+                "player/confirm", {"name": "New"}, HTTP_X_API_KEY=self.prod
+            ).status_code,
+            200,
+        )
+        other = services.register_game(
+            User.objects.create_user(username="other"), self.jam, "Other"
+        )
+        self.assertTrue(
+            services.confirm(other, "development", "New")["played_this_game"]
+        )
+        self.assert_error(
+            self.post("player/confirm", {"name": "New"}), 403, "player_limit"
+        )
+        Participation.objects.filter(player__name="ADA").update(
+            removed_at=timezone.now()
+        )
+        self.assert_error(
+            self.post("player/confirm", {"name": "Bob"}), 403, "player_limit"
+        )
+        self.assertEqual(self.post("player/confirm", {"name": "Ada"}).status_code, 200)
+
     def test_global_ranks_across_pages(self):
         services.configure_game(self.owner, self.game, "time_ms", "lower")
         for name, value in [("Ann", 10), ("Ben", 20), ("Cat", 20), ("Dan", 30)]:
@@ -241,13 +319,26 @@ class GameAPITests(TestCase):
         )
         self.assert_error(limited, 429, "rate_limited")
         self.assertIn(int(limited["Retry-After"]), range(1, 61))
+        replacement = services.rotate_key(self.owner, self.game, "development")
+        self.assert_error(
+            self.get("leaderboard", HTTP_X_API_KEY=replacement), 429, "rate_limited"
+        )
+        services.revoke_key(self.owner, self.game, "development")
+        replacement = services.rotate_key(
+            self.owner, self.game, "development", replace=False
+        )
+        self.assert_error(
+            self.get("achievements", HTTP_X_API_KEY=replacement), 429, "rate_limited"
+        )
         self.assertEqual(
             self.get("leaderboard", HTTP_X_API_KEY=self.prod).status_code, 200
         )
         GameKey.objects.filter(environment="development").update(
             window_start=timezone.now() - timedelta(minutes=1)
         )
-        self.assertEqual(self.get("leaderboard").status_code, 200)
+        self.assertEqual(
+            self.get("leaderboard", HTTP_X_API_KEY=replacement).status_code, 200
+        )
 
     def test_game_cors_scoped_to_api_and_safe_errors(self):
         for host, path in [
@@ -288,6 +379,30 @@ class GameAPITests(TestCase):
 
 @skipUnless(connection.vendor == "postgresql", "Requires PostgreSQL row locks")
 class ConcurrentQuotaTests(TransactionTestCase):
+    def test_rotation_keeps_every_accepted_request_in_the_new_counter(self):
+        owner = User.objects.create_user(username="tester")
+        game = services.register_game(owner, Jam.objects.create(name="Jam"), "Go")
+        key = services.rotate_key(owner, game, "development")
+
+        def request_or_rotate(operation):
+            if operation == "rotate":
+                services.rotate_key(owner, game, "development")
+                return None
+            return (
+                Client()
+                .get(
+                    "/v1/achievements",
+                    secure=True,
+                    HTTP_HOST=settings.API_HOST,
+                    HTTP_X_API_KEY=key,
+                )
+                .status_code
+            )
+
+        codes = race(request_or_rotate, "read", "rotate", "read", "read")
+        self.assertTrue(set(codes) <= {200, 401, None})
+        self.assertEqual(GameKey.objects.active().get().requests, codes.count(200))
+
     @override_settings(GAME_REQUESTS_PER_MINUTE=2)
     def test_clients_share_a_counter_across_concurrent_requests(self):
         owner = User.objects.create_user(username="tester")
