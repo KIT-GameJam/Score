@@ -15,8 +15,15 @@ class ActionAdmin(ManagedAdmin):
         "game",
         "environment",
         "affected_count",
+        "skipped_count",
         "reversal",
     )
     list_select_related = ("actor", "jam", "game", "reversal", "reverses")
     list_filter = ("jam", "game", "environment", "scope")
-    readonly_fields = ("created_at", "snapshot", "affected_count", "reversal")
+    readonly_fields = (
+        "created_at",
+        "snapshot",
+        "affected_count",
+        "skipped_count",
+        "reversal",
+    )

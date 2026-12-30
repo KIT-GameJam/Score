@@ -12,9 +12,13 @@
   {% if action == "remove_entry" %}
     <p>This hides the entry and its dependent results. Removing a player reserves their name until restored.</p>
   {% elif action == "reset_results" %}
-    <p>This affects the selected environment only. New results or a unit change can block restoration.</p>
+    <p>Undo keeps newer high scores. New play can block undoing a full reset.</p>
   {% elif action == "undo_action" %}
-    <p>Review the original action and any newer activity before restoring the affected records.</p>
+    {% if target.scope == "highscore" %}
+      <p>Restore missing high scores. Keep newer scores and skip removed entries.</p>
+    {% else %}
+      <p>Review the original action and any newer activity before restoring the affected records.</p>
+    {% endif %}
   {% endif %}
   <form method="post">
     {% csrf_token %}

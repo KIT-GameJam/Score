@@ -1,10 +1,13 @@
 from django.conf import settings
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
+from django.contrib.messages import get_messages
+from django.db import connection
 from django.test import Client
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from jams.models import Player
-from jams.services import confirm, lookup
+from jams.services import confirm, lookup, submit_highscore, unlock
 from jams.tests.base import PROD
 from moderation.models import Action
 from moderation.services import reset_game
@@ -59,6 +62,29 @@ class AdminTests(ModerationCase):
         )
         self.assertFalse(Action.objects.exists())
 
+    def test_unlock_list_queries_do_not_grow_per_player(self):
+        url = reverse("admin:jams_unlock_changelist")
+        with CaptureQueriesContext(connection) as one:
+            self.assertContains(self.client.get(url, **self.site), "SAM")
+        for i in range(29):
+            unlock(self.game, PROD, f"PLAYER{i}", "first")
+        with CaptureQueriesContext(connection) as many:
+            response = self.client.get(url, **self.site)
+            self.assertContains(response, "PLAYER28")
+            self.assertEqual(response.context["cl"].result_count, 30)
+        self.assertLessEqual(len(many), len(one))
+
+    def test_empty_reset_reports_no_change(self):
+        response = self.action(
+            self.second, "reset_results", confirm="yes", environment=PROD, scope="full"
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(
+            "No matching results to reset.",
+            [str(message) for message in get_messages(response.wsgi_request)],
+        )
+        self.assertFalse(Action.objects.exists())
+
     def test_reset_requires_explicit_scope_and_undo_reports_conflict(self):
         preview = self.action(self.game, "reset_results", index=0)
         for text in [
@@ -109,6 +135,22 @@ class AdminTests(ModerationCase):
         )
         self.assertContains(self.client.get(detail, **self.site), f"Undo #{action.pk}")
         self.assertEqual(Player.objects.active().count(), 1)
+
+    def test_undo_reports_skipped_highscores_and_records_the_restored_count(self):
+        self.play(PROD, "Ada")
+        action = reset_game(self.admin, self.game, PROD, "highscore")
+        self.assertContains(self.action(action, "undo_action"), "Keep newer scores")
+        submit_highscore(self.game, PROD, "Sam", 5)
+        response = self.action(action, "undo_action", confirm="yes")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(
+            "1 restored, 1 skipped.",
+            [str(message) for message in get_messages(response.wsgi_request)],
+        )
+        reversal = Action.objects.get(reverses=action)
+        self.assertEqual((reversal.affected_count, reversal.skipped_count), (1, 1))
+        detail = reverse("admin:moderation_action_change", args=[reversal.pk])
+        self.assertContains(self.client.get(detail, **self.site), "Skipped count")
 
     def test_bulk_selection_and_missing_csrf_cannot_trigger_a_reset(self):
         reset = {

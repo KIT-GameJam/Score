@@ -14,7 +14,9 @@ Exclude removed data from public pages, game reads, rankings and rarity.
 
 Offer a high-score-only reset for unit or direction changes as well as a
 full game reset. Enforce the same permissions on both. Show the affected
-game, environment and scope before confirmation.
+game, environment and scope before confirmation. If no results match,
+leave the audit log unchanged and tell the administrator there is
+nothing to reset.
 
 ## Operating the admin
 
@@ -32,6 +34,19 @@ the environment and scope. To reverse a change, select the original row
 in **Moderation → Actions** and choose **Undo an action**. Every reversal
 adds its own audit entry. Direct edits and physical deletion are disabled.
 
+### Undoing a high-score reset
+
+**High scores only** clears personal bests for one game and environment.
+**Undo** fills in missing scores on the original entries. It keeps any
+newer score, even if the old one was better, and skips removed entries.
+The administrator sees how many scores were restored and skipped.
+
+For example, Alice has 90 and Bob has 70. After a reset, Alice scores
+20 and Bob has yet to play again. Undo keeps Alice's 20, restores Bob's
+70 and reports **1 restored, 1 skipped**. Both original scores remain
+in the audit log. The reversal lists the participation IDs it skipped.
+Each reset can be undone once, even if all scores were skipped.
+
 ## Rules for returning players in 0.1.0
 
 - Removing a player reserves the uppercase name in its jam and environment
@@ -43,12 +58,16 @@ adds its own audit entry. Direct edits and physical deletion are disabled.
   Until then `played_this_game` is false and the player is excluded from
   that game's rarity denominator. Participation elsewhere remains intact.
 - A high-score-only reset leaves participation and rarity unchanged.
-- If an undo conflicts with new results or a unit change, block automatic
-  restoration and show the conflict for administrator review. Undo newer
-  nonempty resets of that game and environment first. Never overwrite a
-  replacement participation, re-awarded unlock or newer personal best.
-  A high-score-only undo preserves progress and unlocks gained in the
-  meantime. Restore hidden parents before their children.
+- A hidden player's personal best still blocks changes to the score
+  unit or ranking direction. Both reset options include hidden players
+  so that restoring a name cannot bring back an incompatible score.
+- If the unit or ranking direction changed, block restoration of scores.
+  Undo newer nonempty resets of that game and environment first.
+- Undoing a high-score-only reset preserves progress and unlocks gained
+  in the meantime. A full reset must still be undone as a whole. If an
+  affected player has rejoined, block that undo. Never overwrite a
+  replacement participation or re-awarded unlock when undoing a removal.
+  Restore hidden parents before their children.
 
 ## Exports
 
@@ -73,6 +92,7 @@ visible participation, including a confirmed name with zero progress.
 - [ ] Ending a jam does not freeze results or archive its games.
 - [ ] Both export formats cover the same selected results and contain no keys or account secrets.
 - [ ] A high-score-only reset preserves participation, progress, unlocks and other boards.
+- [ ] Undo restores still-missing personal bests, keeps newer ones and reports both counts.
 
 ## Open decisions
 

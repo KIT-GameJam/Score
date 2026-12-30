@@ -126,6 +126,8 @@ def reset_game(actor, game, environment, scope):
     if scope == Scope.HIGHSCORE:
         entries = entries.filter(highscore__isnull=False)
     snapshot = {str(pk): score for pk, score in entries.values_list("pk", "highscore")}
+    if not snapshot:
+        return None
     action = _record(actor, scope, game, game.jam, game, environment, snapshot)
     if scope == Scope.FULL:
         entries.update(removed_at=action.created_at)
@@ -182,15 +184,18 @@ def _restore_reset(action):
                 "New play or a changed participation prevents restoring this reset."
             )
         saved.update(removed_at=None)
-    else:
-        rows = list(saved.filter(removed_at=None, highscore=None))
-        if len(rows) != action.affected_count:
-            _conflict(
-                "New personal bests or a changed participation prevent restoring this reset."
-            )
-        for row in rows:
-            row.highscore = action.snapshot[str(row.pk)]
-        Participation.objects.bulk_update(rows, ["highscore"])
+        return {}
+
+    # The game lock protects these rows from concurrent submissions. A
+    # replacement participation must never inherit the old one's score.
+    rows = list(saved.filter(removed_at=None, highscore=None))
+    skipped = set(action.snapshot)
+    for row in rows:
+        key = str(row.pk)
+        row.highscore = action.snapshot[key]
+        skipped.remove(key)
+    Participation.objects.bulk_update(rows, ["highscore"])
+    return {"skipped": sorted(skipped, key=int)} if skipped else {}
 
 
 @transaction.atomic
@@ -230,8 +235,9 @@ def undo(actor, action):
             )
     if action.scope == Scope.REMOVE:
         _restore_entry(action)
+        snapshot = {}
     else:
-        _restore_reset(action)
+        snapshot = _restore_reset(action)
     return Action.objects.create(
         actor=actor,
         scope=action.scope,
@@ -242,5 +248,6 @@ def undo(actor, action):
         target_id=action.target_id,
         unit=action.unit,
         direction=action.direction,
+        snapshot=snapshot,
         reverses=action,
     )
