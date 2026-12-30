@@ -11,6 +11,7 @@ from http.client import HTTPException, HTTPSConnection
 from urllib.parse import urlencode
 
 from django.conf import settings
+from django.contrib.auth import SESSION_KEY as AUTH_SESSION_KEY
 from django.contrib.auth import login
 from django.contrib.auth.hashers import make_password
 from django.contrib.sessions.models import Session
@@ -23,8 +24,11 @@ from django.views.decorators.http import require_GET
 
 from jams.models import User
 
+from .signin import ITCH_ATTEMPT_KEY as SESSION_KEY
+from .signin import throttle
+
 FAILED = "/dashboard?error=login_failed"
-SESSION_KEY = "itch_login"
+ATTEMPT_SECONDS = 600
 
 
 @contextmanager
@@ -65,18 +69,27 @@ def start(request):
         if jam_id >= 2**53:
             return redirect(FAILED)
 
+    # A jam venue may share one public IP. Allow a whole jam to sign in.
+    if limited := throttle(request, "itch", 120):
+        return limited
     verifier = secrets.token_urlsafe(48)
     digest = hashlib.sha256(verifier.encode("ascii")).digest()
     challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
     callback = request.build_absolute_uri(reverse("itch-callback"))
     state = secrets.token_urlsafe(32)
     with _login_session(request) as session:
+        if AUTH_SESSION_KEY not in session:
+            # A new attempt needs a full ten minutes on the browser cookie
+            # as well as the database row. In-place updates set no cookie.
+            if session.session_key:
+                session.cycle_key()
+            session.set_expiry(ATTEMPT_SECONDS)
         session[SESSION_KEY] = {
             "state": state,
             "verifier": verifier,
             "callback": callback,
             "jam_id": jam_id,
-            "expires": time.time() + 600,
+            "expires": time.time() + ATTEMPT_SECONDS,
         }
     query = urlencode(
         {
@@ -175,6 +188,7 @@ def callback(request):
             return redirect(f"{dashboard}?error=login_cancelled")
         if profile is None or not _sign_in(request, *profile):
             return redirect(failed)
+        request.session.set_expiry(None)
         return redirect(dashboard)
 
 

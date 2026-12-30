@@ -14,7 +14,8 @@ The new database starts empty unless you restore a backup.
 
 ## First start
 
-1. Install Docker Engine and the Docker Compose plugin. Use a fresh checkout
+1. [Check server capacity](setup.md#2-check-the-server) and install Docker
+   Engine and the Docker Compose plugin. Use a fresh checkout
    of this repository. No host Python, Node.js or database installation is
    needed for the deployed services.
 2. [Choose two unused names](setup.md#1-choose-the-website-and-api-hostnames) and
@@ -99,37 +100,156 @@ access token. Neither an itch.io API key nor a client secret is needed.
   `/admin/` and `/api/session` return 404. An unauthenticated
   `GET /v1/player?name=Alex` returns 401 with code `invalid_key`.
 - Follow the [Django deployment checklist](https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/).
-  Gunicorn logs paths without query strings. Keep logs private. Reconsider
-  HSTS subdomains and preloading only when the final domains are known.
+  Keep logs private. Reconsider HSTS subdomains and preloading only when
+  the final domains are known.
+
+## Proxy and sign-in limits
+
+Caddy accepts HTTP/1.1 and HTTP/2. It [buffers requests](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#streaming)
+before sending them to Gunicorn. The [upload limits](https://caddyserver.com/docs/caddyfile/directives/request_body)
+are 4 KiB for the game API and 128 KiB for website forms and requests.
+Headers have five seconds to arrive and bodies have ten. Score has no
+file uploads. Caddy releases idle upstream connections after five seconds,
+before Gunicorn closes them at ten. Keep [Caddy's timeout](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#the-http-transport)
+shorter to avoid reusing a connection as the app closes it.
+
+Gunicorn records paths without queries. [Caddy's logs](https://caddyserver.com/docs/caddyfile/directives/log#filter)
+omit request headers and URLs, including on 502 responses. Each container
+uses the [Docker local log driver](https://docs.docker.com/engine/logging/drivers/local/)
+with up to three 10 MiB files. Check free disk space separately for
+database growth and backups.
+
+Keep Gunicorn private. Sign-in limits rely on Caddy
+[overwriting forwarded addresses](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#defaults).
+An address gets 10 admin login submissions and 120 itch.io sign-in starts
+per minute. People on the same network may share an address. Unfinished
+anonymous sign-ins expire after ten minutes. Sign-in traffic also clears
+expired sessions. To clear them manually, run
+`docker compose exec app python manage.py clearsessions`.
 
 ## Updates and recovery
 
-Back up `.env` and database contents securely before replacing images.
-For a [PostgreSQL custom-format backup](https://www.postgresql.org/docs/19/app-pgdump.html),
-use a private directory outside the checkout. For example, on the host run
+**During 0.1.0, use a fresh database for a changed schema.** Redeploy
+in place only when the schema matches. The same migration filenames can
+describe different tables in two revisions. Check the actual model and
+migration changes. If unsure, keep the old installation intact and test
+the new revision in a separate Compose project with fresh volumes.
 
-```sh
+### Save a recovery point
+
+Run these commands in Bash from the deployed checkout. Choose a quiet
+time. Keep the proxy and app stopped until the dump and counts are saved
+so both describe the same data. The site stays offline until you restart it.
+
+```bash
+set -eo pipefail
 umask 077
-docker compose exec -T db pg_dump -U score -d score -Fc > "$HOME/score-$(date -u +%Y%m%dT%H%M%SZ).dump"
+backup="$HOME/score-$(date -u +%Y%m%dT%H%M%SZ)"
+mkdir "$backup"
+git rev-parse HEAD > "$backup/revision"
+cp .env "$backup/.env"
+chmod 600 "$backup/.env"
+docker compose stop proxy app
+docker compose exec -T db pg_dump -U score -d score -Fc > "$backup/score.dump"
+docker compose exec -T db pg_restore --list < "$backup/score.dump" > /dev/null
+docker compose exec -T db psql -U score -d score -XAtc \
+  'SELECT (SELECT count(*) FROM jams_game), count(*) FROM jams_participation' > "$backup/counts"
+echo "$backup"
 ```
 
-Keep a copy off the server and test restoring into an empty, isolated
-database before relying on it. Jam exports intentionally omit account,
-key and audit data. They cannot restore a deployment. Preserve the named
-PostgreSQL and Caddy volumes. Changing the password in `.env` alone does
-not change an initialized PostgreSQL account.
+Store the directory securely off the server. It includes account data
+and deployment secrets. Jam exports omit keys, accounts and audit data.
+Keep the named volumes. Rehearse a restore on a separate server before
+relying on a [database dump](https://www.postgresql.org/docs/19/app-pgdump.html).
+If this was a scheduled backup and the same revision will continue
+running, reopen the site with `docker compose up --wait --wait-timeout 180 proxy`.
 
-After reviewing version-specific changes, check out the desired revision
-and run `docker compose up --build --wait --wait-timeout 180`. If
-`Caddyfile` changed, also run
-`docker compose up --no-deps --force-recreate --wait proxy`. This reloads
-the bind-mounted configuration even when the image is unchanged and keeps
-the certificate volumes. Repeat the checks above.
+### Redeploy the same schema
 
-If startup fails, inspect `docker compose ps -a` and
-`docker compose logs --tail 100 migrate app proxy db`. Avoid publishing
-raw logs. Keep the previous revision and its matching backup until the
-new version has been verified.
+Check out the target revision in the same directory. Inspect the changes
+to the models and migrations with the following command.
+
+```bash
+git diff "$(cat "$backup/revision")" HEAD -- jams gateway moderation
+```
+
+Continue only if the schema matches. Keep the same Compose project name
+and PostgreSQL major version. Pull the latest database image within
+that major version and rebuild with current base images.
+
+```bash
+docker compose pull db
+docker compose build --pull app migrate proxy
+docker compose up --wait --wait-timeout 180 app
+docker compose exec -T app python manage.py check --deploy --fail-level WARNING
+docker compose up --no-deps --force-recreate --wait proxy
+```
+
+Recreating the proxy reloads the mounted Caddyfile. Repeat the
+[acceptance checks](#acceptance-checks). On failure inspect
+`docker compose ps -a` and `docker compose logs --tail 100 migrate app proxy db`.
+
+### Restore a backup or roll back a schema change
+
+This works even if Score already created its tables. Restore into an
+empty second database and keep the current one. Only restore trusted
+backups. Allow space for both databases. If players submitted results
+since the backup, save a new recovery point first. Those results will
+remain in the old database and need separate reconciliation.
+
+1. Set `backup` to the saved directory. Save your current configuration
+   separately before replacing it. On a fresh checkout with no running
+   services, skip the `docker compose stop` command. Use the saved
+   revision and matching configuration **before** starting the app.
+
+```bash
+set -eo pipefail
+backup="$HOME/score-20261230T120000Z"  # Replace with the saved directory
+test -s "$backup/score.dump"
+docker compose stop proxy app
+git checkout --detach "$(cat "$backup/revision")"
+install -m 600 "$backup/.env" .env
+docker compose build app migrate proxy
+docker compose up --wait --wait-timeout 120 db
+```
+
+2. Use a new database named `score_restore`. If that name or
+   `score_before_restore` is already taken, stop and investigate the
+   previous recovery. Use the same PostgreSQL account password that
+   initialized this volume. Changing `.env` alone cannot reset it.
+
+```bash
+docker compose exec -T db createdb -U score -T template0 score_restore
+docker compose exec -T db pg_restore -U score -d score_restore \
+  --exit-on-error --single-transaction < "$backup/score.dump"
+docker compose run --rm -T --no-deps -e POSTGRES_DB=score_restore \
+  app python manage.py migrate --check
+docker compose exec -T db psql -U score -d score_restore -XAtc \
+  'SELECT (SELECT count(*) FROM jams_game), count(*) FROM jams_participation' \
+  | diff -u "$backup/counts" -
+```
+
+3. Continue only if [the restore](https://www.postgresql.org/docs/19/app-pgrestore.html)
+   and schema check succeeded and the game and participation counts
+   match. Switch the two names in one transaction. If a database is
+   still in use, disconnect the other client and retry the switch.
+
+```bash
+docker compose exec -T db psql -U score -d postgres -X -v ON_ERROR_STOP=1 <<'SQL'
+BEGIN;
+ALTER DATABASE score RENAME TO score_before_restore;
+ALTER DATABASE score_restore RENAME TO score;
+COMMIT;
+SQL
+docker compose up --wait --wait-timeout 180 app
+docker compose exec -T app python manage.py check --deploy --fail-level WARNING
+docker compose up --no-deps --force-recreate --wait proxy
+```
+
+Repeat the [acceptance checks](#acceptance-checks) and compare known
+scores. Keep `score_before_restore` and the backup until verification is
+complete. If only application code changed, roll back by redeploying
+the saved revision and configuration with the same database.
 
 ## Moving from PostgreSQL 17
 
