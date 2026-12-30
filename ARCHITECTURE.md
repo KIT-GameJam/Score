@@ -7,6 +7,8 @@ for the two hostnames, application configuration and first launch.
 
 During **0.1.0**, breaking changes are allowed across the schema, API and
 generated files. Target fresh databases without maintaining upgrade migrations.
+Redeploy in place only when the schema is unchanged. For rollback, use
+the [backup and its matching revision](docs/deployment.md#restore-a-backup-or-roll-back-a-schema-change).
 Use Django's built-in schema setup for authentication, sessions and admin.
 
 ## Deployment and request routing
@@ -26,6 +28,11 @@ Both APIs use Django Ninja. Each host exposes only its own routes. Account
 management, the itch.io authorization code flow with PKCE and moderation
 stay on the website host. The game API accepts cross-origin requests without cookies.
 See [browser integration](docs/specs/05-integrations.md).
+
+Caddy [buffers and limits uploads](docs/deployment.md#proxy-and-sign-in-limits)
+before they occupy a Gunicorn thread. Missing assets return 404. Page
+routes fall back to Angular. PostgreSQL shares sign-in counters between
+workers. An anonymous itch.io session expires with the sign-in attempt.
 
 WhiteNoise serves admin assets on the website host. The image build runs
 `collectstatic` with production storage and temporary build settings to
@@ -71,6 +78,9 @@ progress, replace a better result or award an achievement twice.
 Development and production may share game configuration. Their player
 records, results, unlocks and aggregates must stay isolated. Derive the
 environment from the key on every game request.
+Recheck the key under the game lock before accepting a write. Carry the
+request counter forward when the owner changes a key, including after
+revocation. Disabling an owner suspends the owner's game keys.
 
 ## Read and update strategy
 
@@ -79,10 +89,12 @@ active-record filters across game reads, player pages, standings and exports.
 Compute competition ranks from score values alone, then order tied names
 for display. Calculate rarity from distinct participating names per game.
 At the expected scale of up to 40 games, start with indexed PostgreSQL
-queries and poll visible leaderboards about every three seconds. Measure
-before adding caching or push notifications. The public website uses only
-production data. Localize the public site and dashboard in English and
-German. Keep API values and identifiers independent of display language.
+queries and poll visible leaderboards about every three seconds. Rank
+the full board before filtering by name and returning a page of at most
+100 rows. Measure before adding caching or push notifications.
+The public website uses only production data. Localize the public site
+and dashboard in English and German. Keep API values and identifiers
+independent of display language.
 
 ## Development and verification
 

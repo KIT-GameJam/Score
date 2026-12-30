@@ -5,6 +5,8 @@ Players use the same arcade name across games in a jam. They can earn up
 to 100 points per game and see their progress, personal bests and
 achievements without registering. Developers sign in with itch.io.
 Organizers create jams and moderate results in Django admin.
+Each game can define five achievements and accept up to 1,000 player
+names in each of its development and production environments.
 
 - **[Set up Score](docs/setup.md)** — Configure DNS, deploy on Linux and verify the installation.
 - **[Add scores to a game](integrations/README.md)** — Use Godot, Unity, Unreal, Python or the [HTTP API](docs/specs/04-game-api.md).
@@ -42,9 +44,9 @@ The development server uses SQLite 3.37 or newer. The website host serves
 Django admin at `http://localhost:8000/admin/`. The API health check at
 `http://api.localhost:8000/health` checks database connectivity.
 
-During 0.1.0, breaking changes are expected. Use a fresh database for the
-custom user model and initial schema. Keep any existing database you need
-separately. There is no upgrade path from the previous admin skeleton.
+During 0.1.0, use a fresh database when the schema changes. Keep any
+existing database you need separately. See [updates and recovery](docs/deployment.md#updates-and-recovery)
+for same-schema redeployments and restoring a backup with its matching code.
 
 ### Start the website
 
@@ -129,13 +131,17 @@ The setup tests need Docker and Compose. They run in temporary directories
 and leave the project's `.env` untouched.
 
 [CI](.github/workflows/ci.yml) runs these checks on pull requests and pushes
-to main. It generates a disposable `.env` with the setup script, validates
+to main. It [checks the generated clients](integrations/testing.md#automated-checks)
+with headless Godot, the .NET SDK and a C++ compiler. It generates a
+disposable `.env` with the setup script, validates
 Compose and Caddy, builds the Docker images, starts
 the app with a disposable PostgreSQL database and runs Django checks and
 tests, including the admin login page and its collected stylesheet. It
 type-checks and tests Angular, builds the website for Caddy and runs
 [Chromium checks](docs/specs/05-integrations.md#browser-checks) over local
-HTTPS with separate origins. It uses a standard Ubuntu runner without
+HTTPS with separate origins. It also checks proxy failure logs and
+[restores a database backup](tests/browser/recovery.py) after a simulated
+schema change. It uses a standard Ubuntu runner without
 deployment credentials. Real itch.io and engine exports need the separate
 [release checks](integrations/testing.md#https-and-itchio-release-check).
 
