@@ -50,15 +50,17 @@ unlocks matched the submitted results.
 
 CPU values are average logical CPUs used. Server CPU includes the app,
 PostgreSQL and Caddy. Each sample covers about 42 seconds of traffic
-using the containers' cgroup CPU counters. The runner reports SQL
-statistics directly. Completed requests per second include
+using the containers' cgroup CPU counters. The [runner](README.md#read-the-output)
+now collects equivalent samples alongside SQL statistics. The original
+measurements used full leaderboards, before 100-row pages were introduced.
+Completed requests per second include
 the time to finish outstanding requests.
 
 - **Repeated refreshes.** With four CPUs and 300 tabs, public p95 was
   1,032 ms for simultaneous refreshes and 15 ms for staggered ones.
   The client used 332 threads for the burst and 64 for staggered traffic.
-  Keep the first page load immediate. If many players open a link together,
-  try spreading subsequent refreshes over the interval.
+  The [follow-up](#simultaneous-page-loads--30-december-2026) tested
+  spreading refreshes while keeping the first page load immediate.
 - **Long-lived jams.** Moving from 5,000 to 20,000 initial player-game
   records raised PostgreSQL usage from 1.04 to 2.42 CPUs in the 500-tab
   test. The [jam standings](../../jams/queries.py) and [player counts](../../gateway/public.py)
@@ -84,3 +86,34 @@ static-file, health and database probes completed 15,600 requests without
 a missed refresh. The cause of the earlier stalls remains uncertain.
 Repeat the profiles on the intended host before deciding how much capacity
 to reserve.
+
+## Simultaneous page loads · 30 December 2026
+
+The website now spreads the first refresh over 1.5 seconds and keeps
+three seconds between later refreshes. To measure this change, the
+[two profiles](README.md#profiles) started 300 tabs together and sent
+the same 30 game requests per second. Each ran for one minute with four
+logical CPUs, 332 client threads, 100-row pages and 5,000 initial
+player-game records. Unlike the tests above, both runs include the
+changes to pagination and proxy timeouts made after `dad4a40`.
+
+| Refresh timing | HTTP 200 | Missed polls | Public p95 | Game API p95 | Server CPU |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `burst`, fully synchronized | 7,778 | 22 | 1,198.5 ms | 1,287.0 ms | 1.49 |
+| `crowd`, website timing | 7,800 | 0 | 166.6 ms | 79.1 ms | 1.56 |
+
+Both runs verified 500 totals and ranks, 40 game boards, 5,900
+participations and 1,506 unlocks. The separate concurrent write check
+passed in both runs. The synchronized run failed its timing check.
+Spreading refreshes still leaves the initial rush. In `crowd`, the
+slowest public request took 1.66 seconds.
+
+An earlier synchronized run returned one HTTP 502 for a game request.
+It did not recur in this comparison after shortening Caddy's upstream
+idle timeout relative to Gunicorn's. The original cause is unconfirmed.
+
+The final one-minute `peak --server-cpus 4` run staggered 500 tabs and
+sent 50 game requests per second. All 13,000 requests returned HTTP 200
+with no missed polls. Public p95 was 16.7 ms and game API p95 was
+23.5 ms. The server averaged 2.32 logical CPUs over 42 seconds. All
+500 totals, 40 boards, 6,458 participations and 1,618 unlocks matched.

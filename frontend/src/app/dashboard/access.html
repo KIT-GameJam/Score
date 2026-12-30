@@ -10,7 +10,7 @@
             @if (key.environment === 'development') {
               <button
                 type="button"
-                class="button small danger reset"
+                class="button small danger"
                 aria-haspopup="dialog"
                 [attr.aria-disabled]="store.busy()"
                 (click)="reset()"
@@ -27,13 +27,14 @@
             }
             <div class="row">
               <button
+                #primary
                 type="button"
                 class="button small"
-                [disabled]="store.busy()"
+                [attr.aria-disabled]="store.busy()"
                 [attr.aria-label]="
                   (key.prefix ? t().rotate : t().generate) + ' · ' + t()[key.environment]
                 "
-                (click)="manageKey(key.environment, key.prefix ? 'rotate' : 'create')"
+                (click)="manageKey(key.environment, key.prefix ? 'rotate' : 'create', primary)"
               >
                 {{ key.prefix ? t().rotate : t().generate }}
               </button>
@@ -41,9 +42,9 @@
                 <button
                   type="button"
                   class="text-action"
-                  [disabled]="store.busy()"
+                  [attr.aria-disabled]="store.busy()"
                   [attr.aria-label]="t().revoke + ' · ' + t()[key.environment]"
-                  (click)="manageKey(key.environment, 'revoke')"
+                  (click)="manageKey(key.environment, 'revoke', primary)"
                 >
                   {{ t().revoke }}
                 </button>

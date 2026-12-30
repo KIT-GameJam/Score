@@ -4,7 +4,7 @@
   } @else {
     <div class="page-header">
       <div class="row split">
-        <h1>{{ heading() }}</h1>
+        <h1 #pageHeading tabindex="-1">{{ heading() }}</h1>
         @if (session.user; as user) {
           <div class="row session">
             <span>{{ user.name }}</span>
@@ -14,8 +14,8 @@
             <button
               type="button"
               class="text-action"
-              [disabled]="store.busy()"
-              (click)="store.logout()"
+              [attr.aria-disabled]="store.busy()"
+              (click)="logout()"
             >
               {{ t().logout }}
             </button>
@@ -73,7 +73,7 @@
             name="title"
             ngModel
             #field="ngModel"
-            [disabled]="store.busy()"
+            [readOnly]="store.busy()"
             [attr.aria-invalid]="field.touched && field.invalid ? true : null"
             [attr.aria-describedby]="field.touched && field.invalid ? 'title-error' : null"
           />
@@ -83,7 +83,9 @@
         </label>
         <app-notice section="register" />
         <div class="row">
-          <button class="button primary" [disabled]="store.busy()">{{ t().register }}</button>
+          <button class="button primary" [attr.aria-disabled]="store.busy()">
+            {{ t().register }}
+          </button>
           <a
             [routerLink]="store.saving() ? null : ['/jams', jam.id]"
             [attr.aria-disabled]="store.saving()"
@@ -129,7 +131,7 @@
   <div class="stack register">
     <app-notice section="load" />
     <div>
-      <button class="button" (click)="store.load()">{{ t().retry }}</button>
+      <button class="button" (click)="store.load(focusHeading)">{{ t().retry }}</button>
     </div>
   </div>
 }

@@ -1,13 +1,13 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { routes } from '../app.routes';
 import { LanguageService } from '../language';
 
-const jam = { id: 8, name: 'Spring Jam' };
+const jam = { id: 8, name: 'Spring Jam', total: 0 };
 const game = { id: 3, title: 'Racer', unit: 'time_ms', direction: 'lower' };
 const badge = { identifier: 'winner', name: 'Road star', description: 'Win the race.' };
 const standings = [
@@ -34,7 +34,8 @@ describe('public pages', () => {
   beforeEach(async () => {
     visible = 'visible';
     vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visible);
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter(routes)],
     });
@@ -92,7 +93,7 @@ describe('public pages', () => {
 
   it('preserves tied ranks and a name filter across failed and successful updates', async () => {
     await harness.navigateByUrl('/jams/8');
-    const data = { ...jam, games: [{ ...game, player_count: 4 }], standings };
+    const data = { ...jam, games: [{ ...game, player_count: 4 }], standings, total: 4 };
     next('/api/jams/8', data);
     expect(
       [...page().querySelectorAll('app-board tbody tr')].map((row) =>
@@ -103,27 +104,136 @@ describe('public pages', () => {
       '/games/3',
     );
     const search = page().querySelector('input')!;
+    search.focus();
     search.value = 'alex';
     search.dispatchEvent(new Event('input'));
+    vi.advanceTimersByTime(250);
+    await harness.fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/jams/8?q=alex');
+    expect(document.activeElement).toBe(search);
+    next('/api/jams/8?q=alex', { ...data, total: 1, standings: [standings[1]] });
     harness.detectChanges();
     expect(page().querySelectorAll('app-board tbody tr')).toHaveLength(1);
+    expect(page().querySelector('[data-rank]')?.textContent?.trim()).toBe('2');
+    expect(document.activeElement).toBe(search);
     expect(page().querySelector('app-board tbody a')?.getAttribute('href')).toBe(
       '/jams/8/players/ALEX',
     );
     vi.advanceTimersByTime(3000);
-    http.expectOne('/api/jams/8').flush({}, { status: 503, statusText: 'Unavailable' });
+    http.expectOne('/api/jams/8?q=alex').flush({}, { status: 503, statusText: 'Unavailable' });
     harness.detectChanges();
     expect(page().textContent).toContain('Updates delayed');
     expect(page().textContent).toContain('ALEX');
-    next('/api/jams/8', { ...data, standings: [{ rank: 1, name: 'ALEX', total: 200 }] }, 3000);
+    next(
+      '/api/jams/8?q=alex',
+      { ...data, total: 1, standings: [{ rank: 1, name: 'ALEX', total: 200 }] },
+      3000,
+    );
     expect(page().querySelector('[role=status]')?.textContent?.trim()).toBe('');
     expect(page().textContent).toContain('200');
     expect(page().querySelector('input')?.value).toBe('alex');
   });
 
+  it('keeps focus on the same player when a live update moves a row', async () => {
+    await harness.navigateByUrl('/jams/8');
+    const data = { ...jam, games: [], total: 4, standings };
+    next('/api/jams/8', data);
+    const kim = page().querySelector<HTMLAnchorElement>('a[href$="/KIM"]')!;
+    kim.focus();
+    next(
+      '/api/jams/8',
+      { ...data, standings: [{ name: 'KIM', rank: 1, total: 180 }, ...standings.slice(0, 3)] },
+      3000,
+    );
+    expect(page().querySelector('tbody a')).toBe(kim);
+    expect(document.activeElement).toBe(kim);
+  });
+
+  it('pages a jam by URL, retains ranks and restarts a debounced search on page one', async () => {
+    await harness.navigateByUrl('/jams/8');
+    next('/api/jams/8', { ...jam, total: 101, games: [], standings });
+    const link = page().querySelector<HTMLAnchorElement>('app-board a[rel=next]')!;
+    expect(link.getAttribute('href')).toBe('/jams/8?page=2');
+    expect(page().querySelector('#board-title')?.textContent).toContain('(101)');
+    link.click();
+    await harness.fixture.whenStable();
+    expect(document.activeElement).toBe(page().querySelector('#board-title'));
+    expect(page().textContent).not.toContain('DASH');
+    const data = {
+      ...jam,
+      total: 101,
+      games: [],
+      standings: [{ name: 'SAM', rank: 100, total: 0 }],
+    };
+    next('/api/jams/8?page=2', data);
+    expect(page().querySelector('[data-rank]')?.textContent?.trim()).toBe('100');
+    expect(page().querySelector('a[rel=next]')).toBeNull();
+    expect(page().querySelector('a[rel=prev]')?.getAttribute('href')).toBe('/jams/8?page=1');
+    expect(page().textContent).toContain('Page 2 of 2');
+    const search = page().querySelector('input')!;
+    search.focus();
+    search.value = 'sa';
+    search.dispatchEvent(new Event('input'));
+    vi.advanceTimersByTime(100);
+    search.value = 'sad';
+    search.dispatchEvent(new Event('input'));
+    vi.advanceTimersByTime(250);
+    await harness.fixture.whenStable();
+    next('/api/jams/8?q=sad', { ...data, total: 0, standings: [] });
+    expect(document.activeElement).toBe(search);
+    expect(page().textContent).toContain('No matching names');
+    expect(page().textContent).not.toContain('SAM');
+    search.value = '';
+    search.dispatchEvent(new Event('input'));
+    vi.advanceTimersByTime(250);
+    await harness.fixture.whenStable();
+    next('/api/jams/8', { ...data, standings });
+    expect(page().textContent).toContain('DASH');
+  });
+
+  it('discards an unsubmitted search when paging before the debounce', async () => {
+    await harness.navigateByUrl('/jams/8?q=A');
+    const data = { ...jam, games: [], total: 115, standings };
+    next('/api/jams/8?q=A', data);
+    const search = page().querySelector('input')!;
+    search.value = 'ALEX';
+    search.dispatchEvent(new Event('input'));
+    vi.advanceTimersByTime(125);
+    page().querySelector<HTMLAnchorElement>('a[rel=next]')!.click();
+    await harness.fixture.whenStable();
+    next('/api/jams/8?page=2&q=A', { ...data, standings: [{ name: 'ADA', rank: 109, total: 1 }] });
+    vi.advanceTimersByTime(300);
+    await harness.fixture.whenStable();
+    expect(search.value).toBe('A');
+    expect(page().querySelector('tbody a')?.textContent).toBe('ADA');
+    expect(TestBed.inject(Router).url).toBe('/jams/8?page=2&q=A');
+    http.expectNone('/api/jams/8?q=ALEX');
+  });
+
+  it('keeps the query and global rank across game pages and handles removed pages', async () => {
+    language.set('de');
+    await harness.navigateByUrl('/games/3?q=A&page=2');
+    const data = {
+      ...game,
+      jam,
+      total: 300,
+      achievements: [],
+      entries: [{ rank: 265, name: 'ADA', value: 150 }],
+    };
+    next('/api/games/3?page=2&q=A', data);
+    expect(page().querySelector('[data-rank]')?.textContent?.trim()).toBe('265');
+    expect(page().querySelector('a[rel=next]')?.getAttribute('href')).toBe('/games/3?page=3&q=A');
+    expect(page().querySelector('input')?.value).toBe('A');
+    expect(page().textContent).toContain('Seite 2 von 3');
+    next('/api/games/3?page=2&q=A', { ...data, total: 70, entries: [] }, 3000);
+    expect(page().textContent).toContain('Erste Seite');
+    expect(page().querySelector('app-board a')?.getAttribute('href')).toBe('/games/3?q=A');
+    expect(page().querySelector('input')?.value).toBe('A');
+  });
+
   it('pauses while hidden, then immediately refreshes and drops removed data', async () => {
     await harness.navigateByUrl('/jams/8');
-    next('/api/jams/8', { ...jam, games: [], standings });
+    next('/api/jams/8', { ...jam, total: 4, games: [], standings });
     visible = 'hidden';
     document.dispatchEvent(new Event('visibilitychange'));
     vi.advanceTimersByTime(9000);
@@ -135,6 +245,19 @@ describe('public pages', () => {
     harness.detectChanges();
     expect(page().textContent).not.toContain('ALEX');
     expect(page().textContent).toContain('unavailable');
+  });
+
+  it('loads immediately, spreads the first refresh and then polls every three seconds', async () => {
+    vi.mocked(Math.random).mockReturnValue(0.5);
+    await harness.navigateByUrl('/jams/8');
+    const data = { ...jam, total: 4, games: [], standings };
+    next('/api/jams/8', data);
+    vi.advanceTimersByTime(3749);
+    http.expectNone('/api/jams/8');
+    next('/api/jams/8', data, 1);
+    vi.advanceTimersByTime(2999);
+    http.expectNone('/api/jams/8');
+    next('/api/jams/8', data, 1);
   });
 
   it('clears results on navigation to the same name in another jam', async () => {
@@ -179,6 +302,7 @@ describe('public pages', () => {
     next('/api/games/3', {
       ...game,
       jam,
+      total: 1,
       entries: [{ name: 'ALEX', rank: 1, value: 83456 }],
       achievements: [{ ...badge, unlocks: 1, players: 4, rarity: 25 }],
     });

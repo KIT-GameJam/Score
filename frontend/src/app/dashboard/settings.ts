@@ -1,11 +1,13 @@
 import {
   afterNextRender,
   Component,
+  computed,
   ElementRef,
   inject,
   Injector,
   input,
-  OnInit,
+  OnChanges,
+  SimpleChanges,
   viewChild,
 } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
@@ -60,24 +62,56 @@ import { DashboardStore } from './store';
     }
   `,
 })
-export class Settings implements OnInit {
+export class Settings implements OnChanges {
   readonly game = input.required<OwnerGame>();
   protected readonly store = inject(DashboardStore);
   protected readonly t = inject(LanguageService).t;
   protected readonly unitIds = Object.keys(units) as Unit[];
+  protected readonly atLimit = computed(
+    () => this.game().achievement_count >= this.game().achievement_limit,
+  );
   protected title = '';
   protected unit: Unit = 'points';
   protected direction: Direction = 'higher';
-  protected editor: { data: Achievement; origin: HTMLButtonElement; editing: boolean } | null =
-    null;
+  protected editor: {
+    data: Achievement;
+    origin: HTMLButtonElement;
+    original?: Achievement;
+  } | null = null;
   private readonly injector = inject(Injector);
   private readonly identifierInput = viewChild<ElementRef<HTMLInputElement>>('identifierInput');
   private readonly nameInput = viewChild<ElementRef<HTMLInputElement>>('nameInput');
 
   // The dashboard mounts a new form when the selected game changes.
   // Responses to key and achievement requests must not erase unsaved edits.
-  ngOnInit(): void {
-    this.loadSettings(this.game());
+  ngOnChanges(changes: SimpleChanges): void {
+    const game = this.game();
+    if (changes['game']?.firstChange) this.loadSettings(game);
+    else if (game.board_locked) {
+      // Another player may have posted the first score while this form was open.
+      this.unit = game.unit;
+      this.direction = game.direction;
+    }
+  }
+
+  hasEdits(): boolean {
+    const game = this.game();
+    return (
+      this.title !== game.title ||
+      this.unit !== game.unit ||
+      this.direction !== game.direction ||
+      this.achievementChanged()
+    );
+  }
+
+  private achievementChanged(): boolean {
+    if (!this.editor) return false;
+    const { data, original } = this.editor;
+    return (
+      data.identifier !== (original?.identifier ?? '') ||
+      data.name !== (original?.name ?? '') ||
+      data.description !== (original?.description ?? '')
+    );
   }
 
   private loadSettings(game: OwnerGame): void {
@@ -91,6 +125,7 @@ export class Settings implements OnInit {
   }
 
   protected save(form: NgForm): void {
+    if (this.store.busy()) return;
     if (form.invalid) {
       form.control.markAllAsTouched();
       return;
@@ -109,11 +144,12 @@ export class Settings implements OnInit {
   }
 
   protected edit(origin: HTMLButtonElement, badge?: Achievement): void {
+    if (this.store.busy() || this.editor || (!badge && this.atLimit())) return;
     this.store.notice.set(null);
     this.editor = {
       data: badge ? { ...badge } : { identifier: '', name: '', description: '' },
       origin,
-      editing: !!badge,
+      original: badge,
     };
     afterNextRender(
       () => {
@@ -124,7 +160,12 @@ export class Settings implements OnInit {
     );
   }
 
-  protected closeEditor(): void {
+  protected cancelEditor(): void {
+    if (this.store.busy()) return;
+    if (!this.achievementChanged() || window.confirm(this.t().discard)) this.closeEditor();
+  }
+
+  private closeEditor(): void {
     const origin = this.editor?.origin;
     this.editor = null;
     this.store.notice.set(null);
@@ -132,11 +173,11 @@ export class Settings implements OnInit {
   }
 
   protected saveAchievement(form: NgForm): void {
+    if (this.store.busy() || !this.editor || (!this.editor.original && this.atLimit())) return;
     if (form.invalid) {
       form.control.markAllAsTouched();
       return;
     }
-    if (!this.editor) return;
     const badge = this.editor.data;
     this.store.change(
       'achievements',
@@ -144,7 +185,7 @@ export class Settings implements OnInit {
         identifier: badge.identifier,
         name: badge.name.trim(),
         description: badge.description.trim(),
-        create: !this.editor.editing,
+        create: !this.editor.original,
       },
       () => this.closeEditor(),
     );

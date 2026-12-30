@@ -33,17 +33,36 @@ Remember their choice across the public site, dashboard and API docs.
 
 The directory lists jams and counts. Each jam's leaderboard offers optional
 scoring help and a [registration link](01-registration.md) for that jam.
-Signed-in owners see a link to manage their game instead. Align numeric
-results for comparison and keep player and
-game names recognizable as links. On narrow screens, keep each player's
+Signed-in owners see a link to manage their game instead. List games
+alphabetically on jam and player pages, ignoring case and accents.
+Align numeric results for comparison and keep player and game names
+recognizable as links. On narrow screens, keep each player's
 progress, personal best and achievements together under the game title.
 Show the unit as players see it, for example metres for distances stored
 in centimetres. Keep the exact unlock counts beside rounded percentages.
+Preserve line breaks in achievement descriptions.
 
-Start by polling visible leaderboards about every three seconds. Refresh
-without a page reload, preserve the current view and retry after temporary
-failures. Report delayed updates and clear the message after recovery.
-Successful refreshes are silent. Standings remain available and continue
+## Leaderboards
+
+Jam and game leaderboards show up to 100 names per page. Search across
+the whole board by any part of a name, ignoring case. Count matching
+names and keep each player's rank on the full board, including ties
+across page boundaries. Keep the search field available when nothing
+matches. If a page no longer has entries, offer a link to the first page.
+
+Keep the page and search in the URL, for example
+`/jams/8?page=2&q=alex`. Changing the search returns to page one without
+adding a history entry for each edit. Back from a player page restores the
+board's page, search and scroll position once the rows load.
+
+Load visible leaderboards immediately. Schedule the first refresh after
+three to four and a half seconds so visitors who open a link together
+spread their requests out. Refresh every three seconds after that.
+Pause in hidden tabs and refresh immediately on return. Preserve the
+current view and retry after temporary failures. Report delayed updates
+and clear the message after recovery.
+Successful refreshes are silent. Keep keyboard focus on a player's link
+when their rank changes. Standings remain available and continue
 changing after the jam.
 
 ## Acceptance checks
@@ -58,5 +77,7 @@ changing after the jam.
 - [ ] Selecting a name from either board opens its page in the current jam. The same name in another jam has independent statistics.
 - [ ] A player with only an achievement has a page showing the unlock without inventing a high score.
 - [ ] Tied players share a rank and the next rank skips the tied positions.
+- [ ] On both boards, the 101st name is reachable by paging and by searching on the first page.
+- [ ] Searching keeps keyboard focus and the global rank. Back from a player restores the same results and scroll position.
 - [ ] Both languages cover public and dashboard flows. Switching languages keeps the current jam, game or player.
 - [ ] Switching modes keeps the current view and form entries. Reloading restores the selected mode when browser storage is available.

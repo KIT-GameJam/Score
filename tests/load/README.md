@@ -36,9 +36,15 @@ on exit. There is no option to target an existing server.
 | `busy` | 300 | 30 | 10 | Staggered |
 | `peak` | 500 | 50 | 10 | Staggered |
 | `burst` | 300 | 30 | 10 | Simultaneous |
+| `crowd` | 300 | 30 | 10 | Simultaneous first load, spread refreshes |
 | `dense` | 500 | 50 | 40 | Staggered |
 
-Each simulated tab polls every three seconds. 70% follow jam standings,
+Compare `burst` and `crowd` to see what happens when everyone opens the
+same link together. In `burst`, all refreshes stay synchronized. In
+`crowd`, each tab waits an extra 0–1,499 ms before its first refresh,
+as on the website. Both use the same game requests and thread count.
+
+Each tab then polls every three seconds. 70% follow jam standings,
 20% a game and 10% a player. Like the [website](../../frontend/src/app/public/feed.ts),
 a tab skips a poll if the previous one is still outstanding.
 
@@ -51,7 +57,7 @@ calls. Every game has one achievement. The random seeds are fixed.
 ## Read the output
 
 - The driver sends HTTPS requests through Caddy over reusable connections.
-  It uses 64 client threads for staggered traffic and 332 for bursts.
+  It uses 64 client threads for staggered traffic and 332 for `burst` and `crowd`.
   Timing excludes startup, TLS warmup and verification. The workload
   omits network travel outside Docker, browser rendering, CORS preflights,
   automatic retries, sign-in and game downloads.
@@ -64,10 +70,19 @@ calls. Every game has one achievement. The random seeds are fixed.
 - PostgreSQL reports SQL calls, cumulative execution time per second and
   the three statements with the highest total execution time via
   `pg_stat_statements`. Concurrent statements can exceed 1,000 ms per second.
+- For runs of at least 12 seconds the runner samples the app, database
+  and proxy in parallel. On a Linux Docker host with private cgroup v2
+  namespaces it reads each container's `usage_usec` from
+  `/sys/fs/cgroup/cpu.stat` twice, dividing the change in CPU seconds by
+  elapsed seconds from `/proc/uptime`. A value of 1.0 means one busy logical
+  CPU. Sampling starts after warmup and lasts 42 seconds or the run length
+  minus six seconds, whichever is shorter. The client has a separate cgroup.
 - After traffic stops, an independent calculation checks every player's
   progress, personal bests, unlocks, jam total and rank, plus all game
-  boards and player counts. A separate check after `burst` sends 40
-  simultaneous updates for a new name split across two games.
+  boards and player counts. Timed tabs request the first page. Verification
+  reads every page, including ties across boundaries. A separate check after
+  `burst` and `crowd` sends 40 simultaneous updates for a new name split
+  across two games.
 - The command exits with an error on failed requests, skipped polls,
   missed deadlines (5 s for games, 8 s for public reads) or inconsistent
   results. If a request fails, exact replay is inconclusive because a

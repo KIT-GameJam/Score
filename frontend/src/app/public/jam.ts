@@ -26,7 +26,12 @@ import { Status } from './status';
       <app-status [state]="feed()" />
       <div class="columns">
         <section>
-          <app-board [jamId]="jam.id" [rows]="jam.standings" />
+          <app-board
+            [jamId]="jam.id"
+            [rows]="jam.standings"
+            [total]="jam.total"
+            [pending]="feed().pending"
+          />
         </section>
         <section>
           <div class="section-header">
@@ -89,7 +94,7 @@ export class JamView {
   protected readonly feed = live<JamPage>((params) => {
     const id = params.get('jam');
     return validId(id) ? '/api/jams/' + id : null;
-  });
+  }, true);
 
   constructor() {
     pageTitle(() => this.feed().data?.name ?? this.t().jams);

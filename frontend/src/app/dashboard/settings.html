@@ -10,7 +10,7 @@
         name="title"
         [(ngModel)]="title"
         #titleField="ngModel"
-        [disabled]="store.busy()"
+        [readOnly]="store.busy()"
       />
       @if (titleField.touched && titleField.invalid) {
         <small role="alert">{{ t().required }}</small>
@@ -50,20 +50,26 @@
     }
     <app-notice section="settings" />
     <div>
-      <button class="button primary" [disabled]="store.busy()">{{ t().save }}</button>
+      <button class="button primary" [attr.aria-disabled]="store.busy()">{{ t().save }}</button>
     </div>
   </form>
 
   <section>
     <div class="row split">
-      <h2>{{ t().achievements }}</h2>
+      <h2>
+        {{ t().achievements }}
+        <span class="count">({{ game().achievement_count }}/{{ game().achievement_limit }})</span>
+      </h2>
       <button
         #add
         type="button"
         class="button small"
         aria-controls="achievement-editor"
         [attr.aria-expanded]="editor?.origin === add"
-        [disabled]="store.busy() || !!editor"
+        [disabled]="!!editor"
+        [attr.aria-disabled]="store.busy() || !!editor || atLimit()"
+        [attr.title]="atLimit() ? t().errors.achievement_limit : null"
+        [attr.aria-description]="atLimit() ? t().errors.achievement_limit : null"
         (click)="edit(add)"
       >
         {{ t().addDefinition }}
@@ -79,18 +85,17 @@
               #identifierInput
               #identifier="ngModel"
               [attr.aria-invalid]="identifier.touched && identifier.invalid ? true : null"
-              [attr.aria-describedby]="current.editing ? null : 'id-help'"
+              [attr.aria-describedby]="current.original ? null : 'id-help'"
               required
               pattern="[A-Za-z0-9_\-]{1,64}"
               maxlength="64"
               name="identifier"
               [(ngModel)]="current.data.identifier"
-              [readonly]="current.editing"
-              [disabled]="store.busy()"
+              [readonly]="!!current.original || store.busy()"
               autocapitalize="off"
               spellcheck="false"
             />
-            @if (!current.editing) {
+            @if (!current.original) {
               @if (identifier.touched && identifier.invalid) {
                 <small class="problem" role="alert" id="id-help">{{ t().invalidId }}</small>
               } @else {
@@ -109,7 +114,7 @@
               [(ngModel)]="current.data.name"
               #name="ngModel"
               [attr.aria-invalid]="name.touched && name.invalid ? true : null"
-              [disabled]="store.busy()"
+              [readOnly]="store.busy()"
             />
             @if (name.touched && name.invalid) {
               <small role="alert">{{ t().required }}</small>
@@ -122,14 +127,25 @@
               rows="3"
               maxlength="500"
               [(ngModel)]="current.data.description"
-              [disabled]="store.busy()"
+              [readOnly]="store.busy()"
             ></textarea>
           </label>
+          @if (!current.original && atLimit()) {
+            <small class="problem" role="alert">{{ t().errors.achievement_limit }}</small>
+          }
           <div class="row">
-            <button class="button primary" [disabled]="store.busy()">
+            <button
+              class="button primary"
+              [attr.aria-disabled]="store.busy() || (!current.original && atLimit())"
+            >
               {{ t().saveDefinition }}
             </button>
-            <button type="button" class="button" [disabled]="store.busy()" (click)="closeEditor()">
+            <button
+              type="button"
+              class="button"
+              [attr.aria-disabled]="store.busy()"
+              (click)="cancelEditor()"
+            >
               {{ t().cancel }}
             </button>
           </div>
@@ -145,7 +161,7 @@
               <code>{{ badge.identifier }}</code>
             </div>
             @if (badge.description) {
-              <p class="muted small">{{ badge.description }}</p>
+              <p class="description muted small">{{ badge.description }}</p>
             }
           </div>
           <button
@@ -155,7 +171,8 @@
             aria-controls="achievement-editor"
             [attr.aria-expanded]="editor?.origin === change"
             [attr.aria-label]="t().edit + ' · ' + badge.name"
-            [disabled]="store.busy() || !!editor"
+            [disabled]="!!editor"
+            [attr.aria-disabled]="store.busy() || !!editor"
             (click)="edit(change, badge)"
           >
             {{ t().edit }}
@@ -163,7 +180,9 @@
         </li>
       } @empty {
         @if (!editor) {
-          <li class="muted">{{ t().noDefinitions }}</li>
+          <li class="muted">
+            {{ game().achievement_count ? t().hiddenDefinitions : t().noDefinitions }}
+          </li>
         }
       }
     </ul>

@@ -4,15 +4,77 @@ import argparse
 import os
 import secrets
 import subprocess
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 
+CPU_SAMPLE = """
+set -e
+grep -qx '0::/' /proc/self/cgroup
+sample() {
+    read -r elapsed rest < /proc/uptime
+    while read -r key value; do
+        if [ "$key" = usage_usec ]; then
+            echo "$elapsed $value"
+            return
+        fi
+    done < /sys/fs/cgroup/cpu.stat
+}
+sample
+sleep "$1"
+sample
+"""
+
+
+def report_cpu(compose, seconds):
+    # Read each service's own counters. The one-off load client runs in
+    # another cgroup, even though it uses the same image as the app.
+    interval = min(42, seconds - 6)
+    if interval < 6:
+        return
+
+    def measure(service):
+        readings = compose(
+            "exec",
+            "-T",
+            service,
+            "sh",
+            "-c",
+            CPU_SAMPLE,
+            "sh",
+            str(interval),
+            capture_output=True,
+            timeout=seconds,
+        ).stdout
+        t0, start, t1, end = map(float, readings.split())
+        return (end - start) / ((t1 - t0) * 1_000_000)
+
+    services = ("app", "db", "proxy")
+    started = time.monotonic()
+    try:
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            usage = dict(zip(services, pool.map(measure, services), strict=True))
+        if time.monotonic() - started >= seconds:
+            print("CPU sample exceeded the timed interval.")
+            return
+        print(
+            f"CPU ({interval}s average, logical CPUs):",
+            *(f"{name}={value:.2f}" for name, value in usage.items()),
+            f"total={sum(usage.values()):.2f}",
+            flush=True,
+        )
+    except (subprocess.SubprocessError, ValueError, ZeroDivisionError):
+        print("CPU sample unavailable. Requires private cgroup v2 counters.")
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("profile", choices=["normal", "busy", "peak", "burst", "dense"])
+    parser.add_argument(
+        "profile", choices=["normal", "busy", "peak", "burst", "crowd", "dense"]
+    )
     parser.add_argument("--seconds", type=int, default=60, help="Multiple of 3")
     parser.add_argument(
         "--server-cpus",
@@ -34,26 +96,24 @@ def main():
         ITCH_CLIENT_ID="",
     )
 
-    def compose(*args, **kwargs):
+    def compose(*args, stream=False, **kwargs):
+        command = [
+            "docker",
+            "compose",
+            "-p",
+            project,
+            "--env-file",
+            ".env.example",
+            "-f",
+            "compose.yaml",
+            "-f",
+            "tests/load/compose.yaml",
+            *args,
+        ]
+        if stream:
+            return subprocess.Popen(command, env=env, cwd=ROOT, text=True, **kwargs)
         return subprocess.run(
-            [
-                "docker",
-                "compose",
-                "-p",
-                project,
-                "--env-file",
-                ".env.example",
-                "-f",
-                "compose.yaml",
-                "-f",
-                "tests/load/compose.yaml",
-                *args,
-            ],
-            env=env,
-            cwd=ROOT,
-            check=True,
-            text=True,
-            **kwargs,
+            command, env=env, cwd=ROOT, check=True, text=True, **kwargs
         )
 
     print(f"Disposable project {project}", flush=True)
@@ -83,23 +143,35 @@ def main():
             "/data/caddy/pki/authorities/local/root.crt",
             stdout=subprocess.PIPE,
         ).stdout
-        compose(
-            "run",
-            "--rm",
-            "-T",
-            "--no-deps",
-            "-e",
-            "LOAD_CA",
-            "app",
-            "python",
-            "-u",
-            "manage.py",
-            "shell",
-            "--no-imports",
-            "-c",
-            f"import sys; exec(sys.stdin.read()); run('{args.profile}', {args.seconds})",
-            input=(HERE / "workload.py").read_text(encoding="utf-8"),
-        )
+        with (
+            (HERE / "workload.py").open("rb") as workload,
+            compose(
+                "run",
+                "--rm",
+                "-T",
+                "--no-deps",
+                "-e",
+                "LOAD_CA",
+                "app",
+                "python",
+                "-u",
+                "manage.py",
+                "shell",
+                "--no-imports",
+                "-c",
+                f"import sys; exec(sys.stdin.read()); run('{args.profile}', {args.seconds})",
+                stream=True,
+                stdin=workload,
+                stdout=subprocess.PIPE,
+            ) as process,
+        ):
+            for line in process.stdout:
+                print(line, end="", flush=True)
+                if line.strip() == "Timed traffic started.":
+                    report_cpu(compose, args.seconds)
+            if status := process.wait():
+                compose("logs", "--no-color", "--tail", "10", "proxy")
+                raise SystemExit(status)
     finally:
         compose("down", "--volumes", "--remove-orphans", "--rmi", "local")
 
