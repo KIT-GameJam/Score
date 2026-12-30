@@ -10,6 +10,15 @@ real requests from a generated Python client to Django on loopback. It
 includes a simulated timeout after a committed write, repeated offline
 failures, invalid keys and rate limits.
 
+Run `python -m integrations.check_clients` with headless Godot 4
+(`SCORE_GODOT` or `godot`), a .NET SDK and a C++20 compiler (`c++` or
+`cl` in a Visual Studio developer shell). CI uses Godot 4.5.1 to check
+the GDScript deadline with gameplay paused and the game clock stopped.
+Both Godot clients must time out and retry against a silent loopback
+socket. The C# checks use small engine stubs to exercise malformed keys
+and Unity callbacks after the caller stops. The C++ check compiles the
+Unreal header against declarations only. Use real builds for release testing.
+
 Optional engine checks need Godot 4.8 Standard with matching web export
 templates, Godot 4.8 .NET, the .NET 10 SDK or newer, and Python Playwright
 with Chromium. Set `SCORE_GODOT` and `SCORE_GODOT_DOTNET` to the respective

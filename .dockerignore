@@ -9,8 +9,9 @@
 !jams/**
 !moderation/
 !moderation/**
-!integrations/
-!integrations/**
+!integrations/__init__.py
+!integrations/tests.py
+!integrations/templates/**
 **/__pycache__/
 **/*.pyc
 **/.env

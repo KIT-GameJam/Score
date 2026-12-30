@@ -62,6 +62,12 @@ without cookies. Handle preflight for JSON, `X-API-Key` and the
 without requiring a key on the preflight itself. Apply CORS headers to error responses too.
 Bound retries, report failures and keep the game playable during outages.
 
+Both Godot clients use real time for the five-second timeout and the
+half-second delay before a single retry, even at zero time scale. In Unity
+the callback can outlive the object that started the request. In Python,
+schedule a task in an async game loop. Calling `asyncio.run()` each frame
+can block the game until the request and its retry finish.
+
 ## Acceptance checks
 
 - [ ] Mouse and keyboard selections update the download, filename and key instructions together. The two C# downloads have different contents.
@@ -73,13 +79,17 @@ Bound retries, report failures and keep the game playable during outages.
 - [ ] A development build can confirm participation and submit progress from a different HTTPS origin and an itch.io iframe.
 - [ ] Verify Godot GDScript and Unity browser exports can read successful responses, invalid-key errors and HTTP 429 responses.
 - [ ] A timeout never blocks gameplay. Retrying a submission leaves the same result.
+- [ ] With the Godot scene paused and time scale zero, a silent server produces `network_error` after two attempts.
+- [ ] Destroying the Unity coroutine owner during a request still delivers exactly one callback.
+- [ ] Godot C# reports a malformed key as `invalid_key` before connecting.
 - [ ] A generated client can submit integer results and unlock an achievement by ID without calling confirm first.
 
 ## Browser checks
 
 The [client guide](../../integrations/README.md) covers setup and scoring.
-The [client checks](../../integrations/testing.md) cover desktop and web
-builds, including a checklist for live itch.io verification.
+Run `python -m integrations.check_clients` to compile the generated game
+clients. The [test guide](../../integrations/testing.md) lists prerequisites,
+which engine interfaces are stubbed and how to verify real builds on itch.io.
 
 From the project root with Docker Compose 2.24.4 or newer, run
 

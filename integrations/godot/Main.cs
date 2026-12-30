@@ -9,6 +9,8 @@ public partial class Main : Node
     {
         try
         {
+            System.Environment.SetEnvironmentVariable("SCORE_API_KEY", "bad\u00e9");
+            await ExpectError(0, "invalid_key");
             System.Environment.SetEnvironmentVariable("SCORE_API_KEY", "invalid");
             await ExpectError(401, "invalid_key");
             System.Environment.SetEnvironmentVariable("SCORE_API_KEY", null);

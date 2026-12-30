@@ -7,6 +7,10 @@
 
 Use a development key for testing. If you use .env, load it in your game
 and keep it out of Git. Players can read bundled keys.
+
+In an async game loop, schedule calls with asyncio.create_task() and check
+the result when done. Calling asyncio.run() inside a frame can freeze the
+game for over ten seconds when the server is unreachable.
 """
 
 import asyncio

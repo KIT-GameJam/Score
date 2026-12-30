@@ -61,6 +61,12 @@ func leaderboard(limit: int = 25, offset: int = 0) -> Dictionary:
 	return await _request("/leaderboard?limit=%d&offset=%d" % [limit, offset])
 
 
+func _timeout(http: HTTPRequest) -> void:
+	# cancel_request() stops the transfer without waking the awaiting caller.
+	http.cancel_request()
+	http.request_completed.emit(HTTPRequest.RESULT_TIMEOUT, 0, PackedStringArray(), PackedByteArray())
+
+
 func _request(path: String, data: Dictionary = {}) -> Dictionary:
 	var key := api_key.strip_edges()
 	if key.is_empty():
@@ -79,14 +85,17 @@ func _request(path: String, data: Dictionary = {}) -> Dictionary:
 
 	for attempt in range(2):
 		var http := HTTPRequest.new()
-		# Game-over menus often pause the scene before posting a score.
 		http.process_mode = Node.PROCESS_MODE_ALWAYS
-		http.timeout = 5.0
 		http.max_redirects = 0
 		add_child(http)
 		var response: Array = []
 		if http.request(API_BASE + path, headers, method, body) == OK:
+			# Before Godot 4.6 the built-in HTTP timeout follows Engine.time_scale.
+			var deadline := get_tree().create_timer(5.0, true, false, true)
+			var expire := _timeout.bind(http)
+			deadline.timeout.connect(expire)
 			response = await http.request_completed
+			deadline.timeout.disconnect(expire)
 		http.queue_free()
 		if not response.is_empty() and response[0] == HTTPRequest.RESULT_SUCCESS:
 			var status: int = response[1]

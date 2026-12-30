@@ -31,8 +31,8 @@ class GodotTests(GameServer):
         # failure, wait in real time, then retry and get updated=false.
         submit = services.submit_progress
 
-        def interrupt_first_result(*args):
-            result = submit(*args)
+        def interrupt_first_result(*args, **kwargs):
+            result = submit(*args, **kwargs)
             if result["updated"]:
                 raise HttpError(503, "Interrupted response")
             return result
