@@ -1,5 +1,8 @@
 # Local load test · 29 December 2026
 
+The [follow-up cache comparison](cache.md) uses 100-row pages and
+includes a jam where 1,000 players are still joining games.
+
 **Four logical CPUs handled the 500-tab test at 217 requests per
 second.** With two CPUs, the same workload exceeded capacity and missed
 894 of 10,000 scheduled refreshes. The 300-tab test passed on both

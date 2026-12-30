@@ -1,8 +1,7 @@
 # Load testing Score
 
-Run a 40-game jam with 500 synthetic players and a mix of public
-leaderboard refreshes and game requests. See the [measured results](results.md)
-for the two- and four-CPU comparison.
+Simulate a 40-game jam with 500 or 1,000 arcade names. See the
+[server sizing results](results.md) and the [standings cache comparison](cache.md).
 
 ## Run locally
 
@@ -14,6 +13,7 @@ root, run one profile at a time on an idle machine.
 ```sh
 python tests/load/run.py busy
 python tests/load/run.py peak --server-cpus 4 --seconds 180
+python tests/load/run.py growing --server-cpus 4
 ```
 
 The runner builds the deployment images and creates a private Compose
@@ -30,14 +30,24 @@ on exit. There is no option to target an existing server.
 
 ## Profiles
 
-| Profile | Visible tabs | Game API calls/s | Games played per name at start | Polling |
-| --- | ---: | ---: | ---: | --- |
-| `normal` | 60 | 10 | 10 | Staggered |
-| `busy` | 300 | 30 | 10 | Staggered |
-| `peak` | 500 | 50 | 10 | Staggered |
-| `burst` | 300 | 30 | 10 | Simultaneous |
-| `crowd` | 300 | 30 | 10 | Simultaneous first load, spread refreshes |
-| `dense` | 500 | 50 | 40 | Staggered |
+| Profile | Visible tabs | Game API calls/s | Names | Games per name at start | Polling |
+| --- | ---: | ---: | ---: | ---: | --- |
+| `normal` | 60 | 10 | 500 | 10 | Staggered |
+| `busy` | 300 | 30 | 500 | 10 | Staggered |
+| `peak` | 500 | 50 | 500 | 10 | Staggered |
+| `burst` | 300 | 30 | 500 | 10 | Simultaneous |
+| `crowd` | 300 | 30 | 500 | 10 | Simultaneous first load, spread refreshes |
+| `dense` | 500 | 50 | 500 | 40 | Staggered |
+| `growing` | 500 | 50 | 1,000 | 20 | Staggered |
+| `growing-300` | 300 | 50 | 1,000 | 20 | Staggered |
+
+Compare `peak`, `dense` and `growing` at the same request rate. The
+first starts with 5,000 player-game records. The other two start with
+20,000 each. In `dense` every player has already played every game.
+In `growing` players can still join new games, changing both standings
+and per-game counts. The larger pool of names also doubles the number
+of rows to rank. Use `growing-300` to change only the number of viewers,
+keeping the same starting data and game requests as `growing`.
 
 Compare `burst` and `crowd` to see what happens when everyone opens the
 same link together. In `burst`, all refreshes stay synchronized. In
@@ -50,7 +60,7 @@ a tab skips a poll if the previous one is still outstanding.
 
 Game calls mix progress updates (40%), player lookups (20%),
 confirmations, high scores, achievement unlocks and leaderboard reads
-(10% each). In `peak` and `dense`, one popular game gets 500 requests
+(10% each). At 50 game calls per second, one popular game gets 500 requests
 per minute, below the limit of 600. Other games share the remaining
 calls. Every game has one achievement. The random seeds are fixed.
 
@@ -80,9 +90,10 @@ calls. Every game has one achievement. The random seeds are fixed.
 - After traffic stops, an independent calculation checks every player's
   progress, personal bests, unlocks, jam total and rank, plus all game
   boards and player counts. Timed tabs request the first page. Verification
-  reads every page, including ties across boundaries. A separate check after
-  `burst` and `crowd` sends 40 simultaneous updates for a new name split
-  across two games.
+  uses the same first-page URL, reads all pages and checks each jam
+  page's game counts as well as ties across page boundaries. After
+  `burst` and `crowd`, a separate check sends 40 simultaneous updates
+  for a new name split across two games.
 - The command exits with an error on failed requests, skipped polls,
   missed deadlines (5 s for games, 8 s for public reads) or inconsistent
   results. If a request fails, exact replay is inconclusive because a
