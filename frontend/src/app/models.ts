@@ -43,6 +43,7 @@ export interface Game {
 }
 
 export interface JamPage extends JamChoice {
+  total: number;
   games: (Game & { player_count: number })[];
   standings: Standing[];
 }
@@ -59,6 +60,7 @@ export interface GameSettings extends Game {
 }
 
 export interface GamePage extends GameSettings {
+  total: number;
   jam: Jam;
   entries: { name: string; rank: number; value: number }[];
   achievements: (Achievement & { unlocks: number; players: number; rarity: number | null })[];
@@ -88,6 +90,8 @@ export type ResetScope = 'highscore' | 'full';
 export interface OwnerGame extends GameSettings {
   jam: Jam;
   board_locked: boolean;
+  achievement_count: number;
+  achievement_limit: number;
   keys: { environment: Environment; prefix: string; active: boolean }[];
   achievements: Achievement[];
 }

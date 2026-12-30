@@ -4,6 +4,7 @@ target-version = "py314"
 [per-file-target-version]
 "integrations/templates/python/score.py" = "py310"
 "scripts/setup.py" = "py310"
+"tests/load/run.py" = "py310"
 
 [lint.per-file-ignores]
 # Django consumes Meta lists as model metadata and serializes them in migrations.

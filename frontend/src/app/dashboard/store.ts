@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { finalize, forkJoin, map, Observable, of, switchMap } from 'rxjs';
 import { copy, ErrorCode } from '../copy';
 import {
@@ -31,6 +31,8 @@ interface Notice {
   message?: Message;
 }
 
+const requestOptions = { timeout: 15_000 };
+
 function errorCode(error: HttpErrorResponse): ErrorCode {
   const code = error.error?.error?.code;
   if (typeof code === 'string' && Object.hasOwn(copy.en.errors, code)) return code as ErrorCode;
@@ -47,10 +49,12 @@ export class DashboardStore {
   private readonly games = signal<OwnerGame[]>([]);
   readonly jams = signal<JamPreview[]>([]);
   readonly jamId = inject(ActivatedRoute).snapshot.paramMap.get('jam');
+  readonly navigating = inject(Router).currentNavigation;
   readonly session = signal<Session | null>(null);
   private readonly pending = signal<Section | null>(null);
   readonly busy = computed(() => this.pending() !== null);
   readonly saving = computed(() => this.busy() && this.pending() !== 'load');
+  readonly keyVisible = signal(false);
   readonly notice = signal<Notice | null>(null);
 
   readonly owned = this.games.asReadonly();
@@ -70,14 +74,14 @@ export class DashboardStore {
     return this.games().find((game) => game.jam.id === this.jam()?.id);
   });
 
-  load(): void {
-    const data = this.http.get<Session>('/api/session').pipe(
+  load(done?: () => void): void {
+    const data = this.http.get<Session>('/api/session', requestOptions).pipe(
       switchMap((session) => {
         if (!session.user && this.jamId === null) return of({ session, jams: [], games: [] });
         return forkJoin({
-          jams: this.http.get<JamList>('/api/jams'),
+          jams: this.http.get<JamList>('/api/jams', requestOptions),
           dashboard: session.user
-            ? this.http.get<{ games: OwnerGame[] }>('/api/dashboard')
+            ? this.http.get<{ games: OwnerGame[] }>('/api/dashboard', requestOptions)
             : of({ games: [] }),
         }).pipe(map(({ jams, dashboard }) => ({ session, ...jams, ...dashboard })));
       }),
@@ -86,24 +90,31 @@ export class DashboardStore {
       this.session.set(session);
       this.jams.set(jams);
       this.games.set(games);
+      done?.();
     });
   }
 
-  logout(): void {
-    this.run('logout', this.http.post('/api/logout', {}), () => {
+  logout(done: () => void): void {
+    this.run('logout', this.http.post('/api/logout', {}, requestOptions), () => {
       this.session.update((session) => session && { ...session, user: null });
       this.games.set([]);
       this.jams.update((jams) => jams.map((jam) => ({ ...jam, registration: 'open' })));
+      done();
     });
   }
 
-  register(title: string): void {
+  register(title: string, done?: () => void): void {
     const jam = this.jam();
     if (jam?.registration !== 'open' || this.current() || !this.session()?.user) return;
-    const request = this.http.post<OwnerGame>('/api/dashboard/games', { jam_id: jam.id, title });
+    const request = this.http.post<OwnerGame>(
+      '/api/dashboard/games',
+      { jam_id: jam.id, title },
+      requestOptions,
+    );
     this.run('register', request, (game) => {
       this.games.update((games) => [...games, game]);
       this.notice.set({ section: 'settings', message: 'created' });
+      done?.();
     });
   }
 
@@ -115,7 +126,7 @@ export class DashboardStore {
     const game = this.current();
     if (!game) return;
     const url = '/api/dashboard/games/' + game.id + '/' + section;
-    this.run(section, this.http.post<OwnerGame>(url, body), (game) => {
+    this.run(section, this.http.post<OwnerGame>(url, body, requestOptions), (game) => {
       this.replace(game);
       done?.(game);
       this.notice.set({ section, message: section === 'reset' ? 'resetDone' : 'saved' });
@@ -126,10 +137,14 @@ export class DashboardStore {
     const game = this.current();
     if (!game) return;
     const url = '/api/dashboard/games/' + game.id + '/keys';
-    const request = this.http.post<{ game: OwnerGame; key: string | null }>(url, {
-      environment,
-      action,
-    });
+    const request = this.http.post<{ game: OwnerGame; key: string | null }>(
+      url,
+      {
+        environment,
+        action,
+      },
+      requestOptions,
+    );
     this.run('keys', request, ({ game, key }) => {
       this.replace(game);
       if (key) reveal(key);
@@ -142,7 +157,7 @@ export class DashboardStore {
   }
 
   private run<T>(section: Section, request: Observable<T>, onSuccess: (value: T) => void): void {
-    if (this.busy()) return;
+    if (this.busy() || this.keyVisible() || (section !== 'load' && this.navigating())) return;
     this.pending.set(section);
     this.notice.set(null);
     request
@@ -153,7 +168,21 @@ export class DashboardStore {
       .subscribe({
         next: onSuccess,
         error: (e: HttpErrorResponse) => {
-          const error = errorCode(e);
+          const error = e.status === 0 && section !== 'load' ? 'unconfirmed' : errorCode(e);
+          if (section === 'settings' && error === 'board_not_empty') {
+            // A score arrived after the form loaded. Keep the title draft and
+            // show the server's locked values without replaying the save.
+            const game = this.current();
+            const saved = e.error as Partial<GameSettings>;
+            if (game) {
+              this.replace({
+                ...game,
+                board_locked: true,
+                unit: saved.unit ?? game.unit,
+                direction: saved.direction ?? game.direction,
+              });
+            }
+          }
           if (error === 'unauthorized') {
             this.session.set(null);
             this.jams.set([]);

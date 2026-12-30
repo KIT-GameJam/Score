@@ -56,7 +56,7 @@ import { Status } from './status';
                       <li>
                         <strong>{{ badge.name }}</strong>
                         @if (badge.description) {
-                          <small>{{ badge.description }}</small>
+                          <small class="description">{{ badge.description }}</small>
                         }
                       </li>
                     } @empty {

@@ -30,7 +30,8 @@ const en = {
     'unity-csharp': 'Attach `ScoreTest.cs` to a GameObject and press Play.',
     'unreal-cpp':
       'Paste the example after `Super::BeginPlay()` in `BeginPlay()`. Rebuild and press Play.',
-    python: 'Save the example beside `score.py` and run `python test_score.py`.',
+    python:
+      'Save the example beside `score.py` and run `python test_score.py`. Use `asyncio.run()` only for this terminal demo. In a game loop it can freeze play for 10 seconds or more during an outage.',
   },
   output: 'Output for a new player',
   pythonWeb: 'This Python client doesn’t run in a browser.',
@@ -60,7 +61,7 @@ const en = {
   range: 'Use whole numbers from −9,007,199,254,740,991 to 9,007,199,254,740,991.',
   errors: 'Limits and errors',
   quota:
-    'Each key allows 600 requests in 60 seconds, starting with the first request. Browser preflights don’t count. The maximum JSON body size is 4 KiB.',
+    'Each game allows 600 requests per 60 seconds in development and another 600 in production. The first request starts the window. Replacing the key doesn’t reset it. Browser preflights don’t count. The maximum JSON body size is 4 KiB.',
   handling: (field: string) => `Check \`${field}\` in your game. The message can change.`,
 };
 
@@ -96,7 +97,8 @@ const de: typeof en = {
     'unity-csharp': 'Füge `ScoreTest.cs` einem GameObject hinzu und drücke Play.',
     'unreal-cpp':
       'Füge das Beispiel in `BeginPlay()` direkt nach `Super::BeginPlay()` ein. Kompiliere das Projekt neu und klicke auf Play.',
-    python: 'Speichere das Beispiel neben `score.py` und starte es mit `python test_score.py`.',
+    python:
+      'Speichere das Beispiel neben `score.py` und starte es mit `python test_score.py`. Verwende `asyncio.run()` nur für diesen Test im Terminal. Bei einem Ausfall kann es die Spielschleife für 10 Sekunden oder länger blockieren.',
   },
   output: 'Ausgabe bei einem neuen Namen',
   pythonWeb: 'Dieser Python-Client läuft nicht im Browser.',
@@ -126,7 +128,7 @@ const de: typeof en = {
   range: 'Verwende ganze Zahlen von −9.007.199.254.740.991 bis 9.007.199.254.740.991.',
   errors: 'Limits und Fehler',
   quota:
-    'Pro Schlüssel sind 600 Anfragen in 60 Sekunden erlaubt. Die erste Anfrage startet das Zeitfenster. Preflight-Anfragen zählen nicht mit. Die JSON-Daten dürfen höchstens 4 KiB groß sein.',
+    'Pro Spiel sind in Entwicklung und Produktion jeweils 600 Anfragen in 60 Sekunden erlaubt. Die erste Anfrage startet das Zeitfenster. Ein Schlüsselwechsel setzt es nicht zurück. Preflight-Anfragen zählen nicht mit. Die JSON-Daten dürfen höchstens 4 KiB groß sein.',
   handling: (field: string) =>
     `Werte im Spiel \`${field}\` aus. Der Wortlaut der Meldung kann sich ändern.`,
 };
@@ -221,12 +223,12 @@ export const endpoints = [
     input: { name: 'Alex', achievement: 'first_win' },
     en: {
       label: 'Unlock an achievement',
-      help: 'Create “First win” in the dashboard with the ID `first_win`. IDs are case-sensitive.',
+      help: 'Create “First win” in the dashboard with the ID `first_win`. IDs are case-sensitive. Each game can have up to 5 achievements, including hidden ones.',
       tip: 'A second unlock returns `unlocked: true` and `updated: false`.',
     },
     de: {
       label: 'Erfolg freischalten',
-      help: 'Lege im Dashboard den Erfolg „Erster Sieg“ mit der Kennung `first_win` an. Achte auf Groß- und Kleinschreibung.',
+      help: 'Lege im Dashboard den Erfolg „Erster Sieg“ mit der Kennung `first_win` an. Achte auf Groß- und Kleinschreibung. Pro Spiel sind bis zu 5 Erfolge möglich. Ausgeblendete Erfolge zählen mit.',
       tip: 'Beim zweiten Freischalten erhältst du `unlocked: true` und `updated: false`.',
     },
     response: { updated: true, achievement: 'first_win', unlocked: true },
@@ -307,6 +309,11 @@ export function errorsFor(client?: Client) {
       code: '403 name_unavailable',
       en: 'Ask the player to choose another name.',
       de: 'Bitte den Spieler, einen anderen Namen zu wählen.',
+    },
+    {
+      code: '403 player_limit',
+      en: 'This game has reached 1,000 players in this environment. Existing players can continue.',
+      de: 'Das Spiel hat in dieser Umgebung 1.000 Spieler erreicht. Bisherige Spieler können weiterspielen.',
     },
     {
       code: '404 not_found',

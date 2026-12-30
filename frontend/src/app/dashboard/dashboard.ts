@@ -1,4 +1,12 @@
-import { Component, computed, inject, viewChild } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  viewChild,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule, NgForm } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -12,6 +20,8 @@ import { Notice } from './notice';
 
 @Component({
   selector: 'app-dashboard',
+  // The previous view stays mounted while a lazy route loads after canDeactivate.
+  host: { '[attr.inert]': 'store.navigating() ? "" : null' },
   imports: [RouterLink, FormsModule, Settings, Access, Notice, NotFound],
   providers: [DashboardStore],
   templateUrl: './dashboard.html',
@@ -61,6 +71,13 @@ import { Notice } from './notice';
 export class Dashboard {
   protected readonly store = inject(DashboardStore);
   protected readonly t = inject(LanguageService).t;
+  private readonly registration = viewChild<NgForm>('registration');
+  private readonly settings = viewChild(Settings);
+  private readonly pageHeading = viewChild<ElementRef<HTMLElement>>('pageHeading');
+  private readonly injector = inject(Injector);
+  protected readonly focusHeading = () => {
+    afterNextRender(() => this.pageHeading()?.nativeElement.focus(), { injector: this.injector });
+  };
   protected readonly loginError = inject(ActivatedRoute).snapshot.queryParamMap.get('error');
   protected readonly loginUrl = computed(() => {
     const jam = this.store.jam();
@@ -81,37 +98,55 @@ export class Dashboard {
     this.store.load();
   }
 
+  private hasEdits(): boolean {
+    return !!this.registration()?.value?.title || !!this.settings()?.hasEdits();
+  }
+
+  shouldWarn(): boolean {
+    return this.store.saving() || this.store.keyVisible() || this.hasEdits();
+  }
+
+  canLeave(): boolean {
+    if (this.store.saving() || this.store.keyVisible()) return false;
+    return !this.hasEdits() || window.confirm(this.t().discard);
+  }
+
+  protected logout(): void {
+    if (this.canLeave()) this.store.logout(this.focusHeading);
+  }
+
   protected register(form: NgForm, title: string): void {
+    if (this.store.busy()) return;
     if (form.invalid) {
       form.control.markAllAsTouched();
       return;
     }
-    this.store.register(title.trim());
+    this.store.register(title.trim(), this.focusHeading);
   }
 }
 
-// A different jam starts a fresh form, cancels pending reads and closes key dialogs,
+// A different jam starts a fresh form and cancels pending reads,
 // including when Angular reuses the route for browser Back or Forward.
 @Component({
   imports: [Dashboard],
   host: { '(window:beforeunload)': 'warnOnUnload($event)' },
   template: `
-    @for (id of [params().get('jam')]; track id) {
+    @for (route of [params()]; track route.get('jam')) {
       <app-dashboard />
     }
   `,
 })
 export class DashboardRoute {
   protected readonly params = toSignal(inject(ActivatedRoute).paramMap, { requireSync: true });
-  private readonly store = viewChild(DashboardStore);
+  private readonly page = viewChild(Dashboard);
 
   // The server can finish a write even if navigation discards the response,
   // including the only copy of a newly issued game key.
   canLeave(): boolean {
-    return !this.store()?.saving();
+    return this.page()?.canLeave() ?? true;
   }
 
   protected warnOnUnload(event: BeforeUnloadEvent): void {
-    if (!this.canLeave()) event.preventDefault();
+    if (this.page()?.shouldWarn()) event.preventDefault();
   }
 }

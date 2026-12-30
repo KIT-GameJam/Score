@@ -223,6 +223,24 @@ describe('Game API reference', () => {
     }
   });
 
+  it('explains the terminal demo, player cap and rate limit in both languages', async () => {
+    await loadSession();
+    await visit('/docs/api?client=python');
+    expect(page.querySelector('.start ol')?.textContent).toContain('asyncio.run()');
+    expect(page.querySelector('.start ol')?.textContent).toContain('10 seconds');
+    language.set('de');
+    fixture.detectChanges();
+    expect(page.querySelector('.start ol')?.textContent).toContain('Spielschleife');
+    await topic('errors');
+    expect(page.querySelector('#errors')?.textContent).toContain('Schlüsselwechsel');
+    expect(page.querySelector('#errors')?.textContent).toContain('1.000 Spieler');
+    language.set('en');
+    fixture.detectChanges();
+    expect(page.querySelector('#errors')?.textContent).toContain('Replacing the key');
+    expect(page.querySelector('#errors')?.textContent).toContain('403 player_limit');
+    expect(page.querySelector('#errors')?.textContent).toContain('1,000 players');
+  });
+
   it('uses the cURL setup for unknown links and warns on local downloads', async () => {
     await loadSession('http://api.localhost:8000/v1');
     await visit('/docs/api?client=unknown#unrelated');

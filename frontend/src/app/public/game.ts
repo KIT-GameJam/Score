@@ -18,7 +18,13 @@ import { Status } from './status';
       <app-status [state]="feed()" />
       <div class="columns">
         <section>
-          <app-board [jamId]="game.jam.id" [rows]="game.entries" [unit]="game.unit" />
+          <app-board
+            [jamId]="game.jam.id"
+            [rows]="game.entries"
+            [unit]="game.unit"
+            [total]="game.total"
+            [pending]="feed().pending"
+          />
         </section>
         <section>
           <div class="section-header">
@@ -32,7 +38,7 @@ import { Status } from './status';
               <li class="stack tight">
                 <h3>{{ badge.name }}</h3>
                 @if (badge.description) {
-                  <p>{{ badge.description }}</p>
+                  <p class="description">{{ badge.description }}</p>
                 }
                 <small>
                   @if (badge.rarity !== null) {
@@ -70,7 +76,7 @@ export class GameView {
   protected readonly feed = live<GamePage>((params) => {
     const id = params.get('game');
     return validId(id) ? '/api/games/' + id : null;
-  });
+  }, true);
 
   constructor() {
     pageTitle(() => this.feed().data?.title ?? this.t().games);

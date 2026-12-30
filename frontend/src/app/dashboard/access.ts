@@ -33,10 +33,6 @@ import { Integration } from './integration';
     .key-heading h3 {
       flex-shrink: 0;
     }
-    .reset[aria-disabled='true'] {
-      cursor: default;
-      opacity: 0.65;
-    }
   `,
 })
 export class Access {
@@ -53,7 +49,12 @@ export class Access {
     }),
   );
 
-  protected manageKey(environment: Environment, action: KeyAction): void {
+  protected manageKey(
+    environment: Environment,
+    action: KeyAction,
+    primary: HTMLButtonElement,
+  ): void {
+    if (this.store.busy()) return;
     const t = this.t();
     const update = () =>
       this.store.key(environment, action, (key) =>
@@ -81,7 +82,10 @@ export class Access {
         confirm: label,
       },
       (result) => {
-        if (result === true) update();
+        if (result !== true) return;
+        // The revoke button disappears on success. Its neighbour remains in the tab order.
+        if (action === 'revoke') primary.focus();
+        update();
       },
     );
   }
@@ -106,8 +110,11 @@ export class Access {
   }
 
   private open(data: DialogData, onClose?: (result?: DialogResult) => void): void {
+    const reveal = data.kind === 'key';
     const ref = this.dialog.open<ActionDialog, DialogData, DialogResult>(ActionDialog, {
       data,
+      disableClose: reveal,
+      closeOnNavigation: !reveal,
       ariaLabelledBy: 'action-title',
       ariaDescribedBy: data.kind === 'reset' ? 'action-target' : 'action-target action-note',
       width: '28rem',
@@ -115,12 +122,14 @@ export class Access {
       enterAnimationDuration: 0,
       exitAnimationDuration: 0,
     });
+    if (reveal) this.store.keyVisible.set(true);
     const unregister = this.destroyRef.onDestroy(() => ref.close());
     ref
       .afterClosed()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((result) => {
         unregister();
+        if (reveal) this.store.keyVisible.set(false);
         onClose?.(result);
       });
   }

@@ -2,10 +2,12 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { Subject } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { appConfig } from '../app.config';
 import { LanguageService } from '../language';
 import { OwnerGame } from '../models';
+import { NotFound } from '../public/status';
 import { Dashboard } from './dashboard';
 import { DashboardStore } from './store';
 
@@ -19,6 +21,8 @@ const game: OwnerGame = {
   unit: 'points',
   direction: 'higher',
   board_locked: false,
+  achievement_count: 1,
+  achievement_limit: 5,
   keys: [{ environment: 'production', prefix: 'prefix', active: true }],
   achievements: [{ identifier: 'reach_5', name: 'High five', description: '' }],
 };
@@ -43,6 +47,7 @@ describe('owner dashboard', () => {
     component.detectChanges();
   });
   afterEach(() => {
+    vi.restoreAllMocks();
     document.cookie = 'csrftoken=; Path=/; Max-Age=0';
     http.verify();
   });
@@ -152,6 +157,148 @@ describe('owner dashboard', () => {
     expect(page.textContent).not.toContain('Do not display server text');
   });
 
+  it('blocks new achievements at the limit and still allows edits', async () => {
+    await signIn([{ ...game, achievement_count: 5 }]);
+    const add = page.querySelector<HTMLButtonElement>('[aria-controls="achievement-editor"]')!;
+    expect(page.querySelector('app-settings h2 .count')?.textContent).toBe('(5/5)');
+    expect(add.getAttribute('aria-disabled')).toBe('true');
+    expect(add.title).toContain('including hidden ones');
+    add.click();
+    await component.whenStable();
+    expect(page.querySelector('#achievement-editor form')).toBeNull();
+    page.querySelector<HTMLButtonElement>('[aria-label="Edit · High five"]')!.click();
+    await component.whenStable();
+    expect(page.querySelector('#achievement-editor form')).not.toBeNull();
+  });
+
+  it('distinguishes hidden achievements from an empty game', async () => {
+    await signIn([{ ...game, achievements: [], achievement_count: 5 }]);
+    expect(page.textContent).toContain('All achievements are hidden.');
+    TestBed.inject(LanguageService).set('de');
+    await component.whenStable();
+    expect(page.textContent).toContain('Alle Erfolge sind ausgeblendet.');
+  });
+
+  it('preserves a draft if another tab filled the last achievement slot', async () => {
+    await signIn([{ ...game, achievement_count: 4 }]);
+    page.querySelector<HTMLButtonElement>('[aria-controls="achievement-editor"]')!.click();
+    await component.whenStable();
+    const editor = page.querySelector<HTMLElement>('#achievement-editor')!;
+    for (const field of editor.querySelectorAll('input')) {
+      field.value = 'Draft';
+      field.dispatchEvent(new Event('input'));
+    }
+    page.querySelector<HTMLButtonElement>('app-settings form button')!.click();
+    http.expectOne(url + '/settings').flush({ ...game, achievement_count: 5 });
+    await component.whenStable();
+    const save = editor.querySelector<HTMLButtonElement>('.primary')!;
+    expect(save.getAttribute('aria-disabled')).toBe('true');
+    expect(editor.querySelector('[role=alert]')?.textContent).toContain('5 achievements');
+    save.click();
+    http.expectNone(url + '/achievements');
+    expect(editor.querySelector<HTMLInputElement>('[name=name]')?.value).toBe('Draft');
+  });
+
+  it('explains why a sixth achievement can fail even when some are hidden', async () => {
+    await signIn();
+    store.change('achievements', { identifier: 'win', name: 'Win', description: '', create: true });
+    http
+      .expectOne(url + '/achievements')
+      .flush({ error: { code: 'achievement_limit' } }, { status: 400, statusText: 'Bad request' });
+    await component.whenStable();
+    expect(page.querySelector('[role=alert]')?.textContent).toContain(
+      '5 achievements, including hidden ones',
+    );
+    TestBed.inject(LanguageService).set('de');
+    await component.whenStable();
+    expect(page.querySelector('[role=alert]')?.textContent).toContain(
+      'Ausgeblendete Erfolge zählen mit',
+    );
+  });
+
+  it('keeps focus and draft text when a save times out, without submitting twice', async () => {
+    await signIn();
+    const title = page.querySelector<HTMLInputElement>('[name=title]')!;
+    title.value = 'Changed';
+    title.dispatchEvent(new Event('input'));
+    const save = page.querySelector<HTMLButtonElement>('app-settings form button')!;
+    save.focus();
+    save.click();
+    await component.whenStable();
+    expect(document.activeElement).toBe(save);
+    expect(save.getAttribute('aria-disabled')).toBe('true');
+    expect(title.readOnly).toBe(true);
+    save.click();
+    const request = http.expectOne(url + '/settings');
+    expect(request.request.timeout).toBe(15_000);
+    request.error(new ProgressEvent('timeout'));
+    await component.whenStable();
+    expect(page.querySelector('[role=alert]')?.textContent).toContain('No response');
+    expect(save.getAttribute('aria-disabled')).toBe('false');
+    expect(document.activeElement).toBe(save);
+    expect(title.value).toBe('Changed');
+    expect(title.readOnly).toBe(false);
+    http.expectNone(url + '/settings');
+  });
+
+  it('displays the actual locked unit and ranking after a concurrent score, keeping the title draft', async () => {
+    await signIn();
+    const title = page.querySelector<HTMLInputElement>('[name=title]')!;
+    title.value = 'New title';
+    title.dispatchEvent(new Event('input'));
+    const unit = page.querySelector<HTMLSelectElement>('[name=unit]')!;
+    unit.value = 'time_ms';
+    unit.dispatchEvent(new Event('change'));
+    await component.whenStable();
+    store.change('achievements', { ...game.achievements[0]!, create: false });
+    http.expectOne(url + '/achievements').flush({ ...game, board_locked: true });
+    await component.whenStable();
+    expect(unit.disabled).toBe(true);
+    expect(unit.value).toBe('points');
+    expect(page.querySelector<HTMLSelectElement>('[name=direction]')?.value).toBe('higher');
+    expect(title.value).toBe('New title');
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    expect(component.componentInstance.canLeave()).toBe(false);
+  });
+
+  it('locks the persisted unit and ranking after a stale save without replaying the title', async () => {
+    await signIn();
+    const title = page.querySelector<HTMLInputElement>('[name=title]')!;
+    const unit = page.querySelector<HTMLSelectElement>('[name=unit]')!;
+    const direction = page.querySelector<HTMLSelectElement>('[name=direction]')!;
+    title.value = 'Draft';
+    title.dispatchEvent(new Event('input'));
+    unit.value = 'time_ms';
+    unit.dispatchEvent(new Event('change'));
+    await component.whenStable();
+    const save = page.querySelector<HTMLButtonElement>('app-settings form button')!;
+    save.click();
+    const locked = { board_locked: true, unit: 'distance_cm', direction: 'higher' };
+    http
+      .expectOne(url + '/settings')
+      .flush(
+        { error: { code: 'board_not_empty' }, ...locked },
+        { status: 400, statusText: 'Bad request' },
+      );
+    await component.whenStable();
+    expect(page.querySelector('[role=alert]')?.textContent).toContain('Save the title separately');
+    expect(title.value).toBe('Draft');
+    expect(unit.value).toBe(locked.unit);
+    expect(direction.value).toBe(locked.direction);
+    expect(unit.disabled && direction.disabled).toBe(true);
+    http.expectNone(url + '/settings');
+    save.click();
+    const request = http.expectOne(url + '/settings');
+    expect(request.request.body).toEqual({
+      title: 'Draft',
+      unit: locked.unit,
+      direction: locked.direction,
+    });
+    request.flush({ ...game, ...locked, title: 'Draft' });
+    await component.whenStable();
+    expect(component.componentInstance.shouldWarn()).toBe(false);
+  });
+
   it('opens the achievement editor on demand, preserves a failed draft and restores focus', async () => {
     await signIn();
     const add = page.querySelector<HTMLButtonElement>('[aria-controls="achievement-editor"]')!;
@@ -160,6 +307,8 @@ describe('owner dashboard', () => {
     add.click();
     await component.whenStable();
     const id = editor.querySelector<HTMLInputElement>('[name=identifier]')!;
+    expect(page.querySelector('app-settings h2 .count')?.textContent).toBe('(1/5)');
+    expect(editor.querySelector('#id-help')?.textContent).toContain('The ID is permanent.');
     const name = editor.querySelector<HTMLInputElement>('[name=name]')!;
     expect(add.getAttribute('aria-expanded')).toBe('true');
     expect(document.activeElement).toBe(id);
@@ -216,7 +365,16 @@ describe('owner dashboard', () => {
     name.value = 'Draft';
     name.dispatchEvent(new Event('input'));
     await component.whenStable();
-    editor.querySelector<HTMLButtonElement>('button[type=button]')!.click();
+    const confirm = vi
+      .spyOn(window, 'confirm')
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true);
+    const cancel = editor.querySelector<HTMLButtonElement>('button[type=button]')!;
+    cancel.click();
+    await component.whenStable();
+    expect(confirm).toHaveBeenCalledWith('Discard unsaved changes?');
+    expect(name.value).toBe('Draft');
+    cancel.click();
     await component.whenStable();
     expect(document.activeElement).toBe(edit);
     expect(page.querySelector('li h3')?.textContent).toBe('High five');
@@ -226,7 +384,11 @@ describe('owner dashboard', () => {
 
   it('reveals a new key only in the dialog and keeps only metadata in state', async () => {
     await signIn();
-    page.querySelector<HTMLButtonElement>('[aria-label="Create key · Development"]')!.click();
+    const trigger = page.querySelector<HTMLButtonElement>(
+      '[aria-label="Create key · Development"]',
+    )!;
+    trigger.focus();
+    trigger.click();
     const req = http.expectOne(url + '/keys');
     expect(req.request.body).toEqual({ environment: 'development', action: 'create' });
     req.flush({
@@ -237,10 +399,19 @@ describe('owner dashboard', () => {
     const dialog = document.querySelector<HTMLElement>('[role=dialog]')!;
     expect(dialog.textContent).toContain('single-display-value');
     expect(JSON.stringify(store.owned())).not.toContain('single-display-value');
+    document.querySelector<HTMLElement>('.cdk-overlay-backdrop')!.click();
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }),
+    );
+    await component.whenStable();
+    expect(dialog.isConnected).toBe(true);
+    expect(store.keyVisible()).toBe(true);
     dialog.querySelector<HTMLButtonElement>('[mat-dialog-close]')!.click();
     await expect.poll(() => dialog.isConnected).toBe(false);
     expect(document.body.textContent).not.toContain('single-display-value');
     expect(page.textContent).toContain('short');
+    expect(store.keyVisible()).toBe(false);
+    expect(document.activeElement).toBe(trigger);
   });
 
   it('does not retry a stale create as a replacement', async () => {
@@ -450,6 +621,7 @@ describe('jam-specific registration', () => {
     harness = await RouterTestingHarness.create();
   });
   afterEach(() => {
+    vi.restoreAllMocks();
     document.cookie = 'csrftoken=; Path=/; Max-Age=0';
     http.verify();
   });
@@ -504,6 +676,7 @@ describe('jam-specific registration', () => {
     req.flush({ ...game, id: 12, jam: autumn, title: 'Snow', keys: [] });
     await harness.fixture.whenStable();
     expect(page().querySelector('h1')?.textContent?.trim()).toBe('Snow');
+    expect(document.activeElement).toBe(page().querySelector('h1'));
     expect(page().querySelector('a[href="/games/12"]')).not.toBeNull();
     expect(page().textContent).not.toContain('prefix');
     expect(page().textContent).not.toContain('Dashboard');
@@ -559,6 +732,13 @@ describe('jam-specific registration', () => {
     );
     await harness.fixture.whenStable();
     expect(page().querySelector('form a')?.getAttribute('href')).toBe('/jams/5');
+    const confirm = vi
+      .spyOn(window, 'confirm')
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true);
+    expect(await TestBed.inject(Router).navigateByUrl('/dashboard/jams/2')).toBe(false);
+    expect(title.value).toBe('Do not reuse');
+    expect(confirm).toHaveBeenCalledWith('Discard unsaved changes?');
     await visit('2', []);
     expect(page().querySelector<HTMLInputElement>('input[name=title]')?.value).toBe('');
     expect(page().querySelector('h1')?.textContent).toContain('Spring');
@@ -579,6 +759,10 @@ describe('jam-specific registration', () => {
     await harness.fixture.whenStable();
     const dialog = document.querySelector<HTMLElement>('[role=dialog]')!;
     expect(dialog.querySelector('code')?.textContent).toBe('one-time-key');
+    expect(await router.navigateByUrl('/dashboard/jams/5')).toBe(false);
+    expect(await router.navigateByUrl('/docs/api')).toBe(false);
+    expect(unloading()).toBe(false);
+    expect(dialog.isConnected).toBe(true);
     dialog.querySelector<HTMLButtonElement>('[mat-dialog-close]')!.click();
     await expect.poll(() => dialog.isConnected).toBe(false);
     expect(unloading()).toBe(true);
@@ -586,9 +770,58 @@ describe('jam-specific registration', () => {
     expect(page().textContent).not.toContain('one-time-key');
   });
 
+  it('protects unsaved changes across logout, reload and jam navigation until saved', async () => {
+    await visit('2', [game]);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const title = page().querySelector<HTMLInputElement>('[name=title]')!;
+    title.value = 'Draft';
+    title.dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+    const unload = () => window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    expect(unload()).toBe(false);
+    expect(confirm).not.toHaveBeenCalled();
+    page().querySelector<HTMLButtonElement>('.session button')!.click();
+    http.expectNone('/api/logout');
+    expect(await TestBed.inject(Router).navigateByUrl('/dashboard/jams/5')).toBe(false);
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(title.value).toBe('Draft');
+    page().querySelector<HTMLButtonElement>('app-settings form button')!.click();
+    http.expectOne(url + '/settings').flush({ ...game, title: 'Draft' });
+    await harness.fixture.whenStable();
+    expect(unload()).toBe(true);
+    await visit('5', [game]);
+    expect(confirm).toHaveBeenCalledTimes(2);
+  });
+
+  it('blocks new writes after the dashboard guard passes while a lazy page loads', async () => {
+    const router = TestBed.inject(Router);
+    const chunk = new Subject<typeof NotFound>();
+    const loadComponent = vi.fn(() => chunk);
+    router.resetConfig(
+      router.config.map((route) =>
+        route.path === 'docs/api' ? { path: route.path, loadComponent } : route,
+      ),
+    );
+    await visit('2', [game]);
+    const dashboard = page().querySelector('app-dashboard')!;
+    expect(dashboard.hasAttribute('inert')).toBe(false);
+    const leaving = router.navigateByUrl('/docs/api');
+    await expect.poll(() => loadComponent.mock.calls.length).toBe(1);
+    harness.detectChanges();
+    expect(dashboard.hasAttribute('inert')).toBe(true);
+    // Even a synthetic click that bypasses inert must not start a write.
+    page().querySelector<HTMLButtonElement>('[aria-label="Create key · Development"]')!.click();
+    http.expectNone(url + '/keys');
+    chunk.next(NotFound);
+    chunk.complete();
+    expect(await leaving).toBe(true);
+    expect(router.url).toBe('/docs/api');
+  });
+
   it('allows leaving while the dashboard is only reading', async () => {
     await harness.navigateByUrl('/dashboard/jams/2');
     const read = http.expectOne('/api/session');
+    expect(read.request.timeout).toBe(15_000);
     await visit('5', []);
     expect(read.cancelled).toBe(true);
   });

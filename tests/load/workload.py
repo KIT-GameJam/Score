@@ -34,6 +34,7 @@ PROFILES = {
     "busy": (300, 30, 10),
     "peak": (500, 50, 10),
     "burst": (300, 30, 10),
+    "crowd": (300, 30, 10),
     "dense": (500, 50, 40),
 }
 SITE = "score.localhost"
@@ -180,27 +181,46 @@ def drive(profile, seconds, jam, keys, names, tls):
     pages = [public(i, jam, games, names) for i in range(tabs)]
     # Schedule against a clock, independently of response times. Angular skips
     # a poll if the last request from that tab is still outstanding.
-    events = [(0 if profile == "burst" else i * 3 / tabs, i) for i in range(tabs)]
+    simultaneous = profile in ("burst", "crowd")
+    events = [(0 if simultaneous else i * 3 / tabs, i) for i in range(tabs)]
     events.extend((i / rate, -1) for i in range(rate * 3))
     events.sort()
+    refreshes = events
+    if profile == "crowd":
+        # Match the browser's one-time offset. Use a separate seed to keep
+        # game requests identical to the synchronized burst control.
+        spread = random.Random(456)
+        refreshes = sorted(
+            (spread.randrange(1500) / 1000 if tab >= 0 else offset, tab)
+            for offset, tab in events
+        )
     active = {}
     sent = []
     skipped = 0
     # Establish connections before timing. A slow response must not trigger
     # hundreds of new threads and TLS handshakes in the generator.
-    workers = tabs + 32 if profile == "burst" else 64
+    workers = tabs + 32 if simultaneous else 64
     ready = threading.Barrier(workers, timeout=20)
 
     def warm(_):
-        client_for(SITE, tls).connect()
-        client_for(API, tls).connect()
+        # Complete a real request on each connection. An unused TLS socket
+        # is still on Caddy's short header deadline, not its keepalive timer.
+        for host, path in ((SITE, "/favicon.svg"), (API, "/health")):
+            client = client_for(host, tls)
+            client.request("GET", path)
+            response = client.getresponse()
+            response.read()
+            assert response.status == 200 and not response.will_close
         ready.wait()
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
         list(pool.map(warm, range(workers)))
+        before = sql_stats()
+        print("Timed traffic started.", flush=True)
         start = time.monotonic()
         for cycle in range(seconds // 3):
-            for offset, tab in events:
+            schedule = events if cycle == 0 else refreshes
+            for offset, tab in schedule:
                 due = start + cycle * 3 + offset
                 if (delay := due - time.monotonic()) > 0:
                     time.sleep(delay)
@@ -222,7 +242,7 @@ def drive(profile, seconds, jam, keys, names, tls):
                     active[tab] = job
                 sent.append((cycle, call, job))
         time.sleep(max(0, start + seconds - time.monotonic()))
-    return sent, skipped, time.monotonic() - start
+    return sent, skipped, time.monotonic() - start, before
 
 
 def sql_stats():
@@ -261,6 +281,7 @@ def percentiles(values):
 
 def report(sent, skipped, duration, best, earned):
     status_counts = Counter()
+    failures = Counter()
     latency = defaultdict(list)
     windows = defaultdict(list)
     lag = []
@@ -272,6 +293,7 @@ def report(sent, skipped, duration, best, earned):
         lag.append(delay)
         windows[cycle].append((delay, elapsed - delay))
         if status != 200:
+            failures[f"{call.kind} {status}"] += 1
             continue
         latency[call.kind].append(elapsed)
         group = "public" if call.game is None else "api"
@@ -308,7 +330,8 @@ def report(sent, skipped, duration, best, earned):
                 f"response after dispatch {percentiles(response)} ms"
             )
             break
-    if status_counts["200"] != len(sent):
+    if failures:
+        print("Failures by endpoint:", dict(failures))
         # A timed-out POST may have committed even if the caller got no reply.
         raise SystemExit(
             "Failed requests. Exact replay of acknowledged results is inconclusive."
@@ -329,6 +352,18 @@ def ranked(scores, field):
 
 
 def verify(jam, keys, tls, best, earned):
+    def check_pages(kind, path, field, expected):
+        size = 100
+        for offset in range(0, max(1, len(expected)), size):
+            page = offset // size + 1
+            status, body = fetch(Call(kind, f"{path}?page={page}"), keys, tls)
+            assert status == 200, f"Could not read {path} page {page}: {status}"
+            assert body["total"] == len(expected), f"Incorrect count for {path}"
+            assert body[field] == expected[offset : offset + size], (
+                f"Incorrect rankings for {path} page {page}"
+            )
+        return body
+
     rows = Participation.objects.values_list(
         "game_id", "player__name", "progress", "highscore"
     )
@@ -345,15 +380,13 @@ def verify(jam, keys, tls, best, earned):
         counts[game] += 1
         if highscore is not None:
             boards[game][name] = highscore
-    status, board = fetch(Call("jam", f"/api/jams/{jam}"), keys, tls)
-    assert status == 200, f"Could not read jam standings: {status}"
-    assert board["standings"] == list(ranked(totals, "total")), "Incorrect standings"
+    board = check_pages(
+        "jam", f"/api/jams/{jam}", "standings", list(ranked(totals, "total"))
+    )
     assert {g["id"]: g["player_count"] for g in board["games"]} == counts
     for game in keys:
-        status, detail = fetch(Call("game", f"/api/games/{game}"), keys, tls)
-        assert status == 200, f"Could not read game {game}: {status}"
-        assert detail["entries"] == list(ranked(boards[game], "value")), (
-            f"Game {game} differs"
+        check_pages(
+            "game", f"/api/games/{game}", "entries", list(ranked(boards[game], "value"))
         )
     print(
         f"Verified {len(totals)} totals and ranks, {len(keys)} game boards, {len(best)} participations, {len(earned)} unlocks."
@@ -399,12 +432,11 @@ def run(profile, seconds):
     # The worker threads use their own connections. Reconnect for the final
     # checks instead of leaving the verifier's socket idle for up to 10 minutes.
     client_for(SITE, tls).close()
-    before = sql_stats()
-    sent, skipped, duration = drive(profile, seconds, jam, keys, names, tls)
+    sent, skipped, duration, before = drive(profile, seconds, jam, keys, names, tls)
     sql_report(before, sql_stats(), duration)
     ok = report(sent, skipped, duration, best, earned)
     verify(jam, keys, tls, best, earned)
-    if profile == "burst":
+    if profile in ("burst", "crowd"):
         race(jam, keys, tls)
     if not ok:
         raise SystemExit("Missed deadlines or skipped polls. Inspect results above.")

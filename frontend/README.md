@@ -30,8 +30,12 @@ The site follows the device's light or dark setting until you select a mode
 in the top right. The browser remembers the mode and language locally.
 Switching languages preserves developer text and arcade names.
 
-Visible public pages refresh every three seconds. During an outage, they
-keep the last successful result on screen. A removed page clears its results.
+Visible public pages load immediately. The first refresh waits three to
+four and a half seconds to spread requests across tabs. Later refreshes
+run every three seconds. During an outage, pages keep the last successful
+result on screen. A removed page clears its results.
+Jam and game leaderboards use 100 rows per page. The `page` and `q` query
+parameters select the page and filter names across the whole board.
 
 ## Checks
 
@@ -58,6 +62,11 @@ including the Space Grotesk font, are served locally. The build disables
 critical CSS inlining because Angular only extracts the light palette from
 the empty app shell. Loading both palettes before the first paint prevents
 a white flash in night mode.
+
+An open tab may still reference an old JavaScript file after a deployment.
+If the dashboard or API guide fails to load that file, the browser reloads
+the requested URL once. A second failure shows a retry button. Offline
+visitors and browsers without session storage get the button immediately.
 
 The [Godot](https://github.com/simple-icons/simple-icons/blob/develop/icons/godotengine.svg),
 [Unity](https://github.com/simple-icons/simple-icons/blob/develop/icons/unity.svg),
