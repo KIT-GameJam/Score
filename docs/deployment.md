@@ -143,17 +143,19 @@ so both describe the same data. The site stays offline until you restart it.
 
 ```bash
 set -eo pipefail
-umask 077
 backup="$HOME/score-$(date -u +%Y%m%dT%H%M%SZ)"
-mkdir "$backup"
-git rev-parse HEAD > "$backup/revision"
-cp .env "$backup/.env"
-chmod 600 "$backup/.env"
-docker compose stop proxy app
-docker compose exec -T db pg_dump -U score -d score -Fc > "$backup/score.dump"
-docker compose exec -T db pg_restore --list < "$backup/score.dump" > /dev/null
-docker compose exec -T db psql -U score -d score -XAtc \
-  'SELECT (SELECT count(*) FROM jams_game), count(*) FROM jams_participation' > "$backup/counts"
+(
+  umask 077
+  mkdir "$backup"
+  git rev-parse HEAD > "$backup/revision"
+  cp .env "$backup/.env"
+  chmod 600 "$backup/.env"
+  docker compose stop proxy app
+  docker compose exec -T db pg_dump -U score -d score -Fc > "$backup/score.dump"
+  docker compose exec -T db pg_restore --list < "$backup/score.dump" > /dev/null
+  docker compose exec -T db psql -U score -d score -XAtc \
+    'SELECT (SELECT count(*) FROM jams_game), count(*) FROM jams_participation' > "$backup/counts"
+)
 echo "$backup"
 ```
 
@@ -231,10 +233,14 @@ docker compose exec -T db psql -U score -d score_restore -XAtc \
 
 3. Continue only if [the restore](https://www.postgresql.org/docs/19/app-pgrestore.html)
    and schema check succeeded and the game and participation counts
-   match. Switch the two names in one transaction. If a database is
-   still in use, disconnect the other client and retry the switch.
+   match. Clear sessions in the restored copy so a backup cannot sign
+   someone back in after logout. Everyone will need to sign in again.
+   Switch the two names in one transaction. If a database is still in
+   use, disconnect the other client and retry the switch.
 
 ```bash
+docker compose exec -T db psql -U score -d score_restore -X -v ON_ERROR_STOP=1 \
+  -c 'DELETE FROM django_session'
 docker compose exec -T db psql -U score -d postgres -X -v ON_ERROR_STOP=1 <<'SQL'
 BEGIN;
 ALTER DATABASE score RENAME TO score_before_restore;
@@ -243,6 +249,14 @@ COMMIT;
 SQL
 docker compose up --wait --wait-timeout 180 app
 docker compose exec -T app python manage.py check --deploy --fail-level WARNING
+```
+
+4. With the proxy still stopped, review changes to accounts, permissions
+   and game keys made since the backup. Reapply any account suspensions,
+   password changes or key revocations before reopening traffic. The
+   restored database contains the access settings from the backup date.
+
+```bash
 docker compose up --no-deps --force-recreate --wait proxy
 ```
 
