@@ -90,7 +90,7 @@ MIDDLEWARE = [
     "score.hosts.route_by_host",
     "gateway.middleware.game_requests",
     "whitenoise.middleware.WhiteNoiseMiddleware",
-    "django.contrib.sessions.middleware.SessionMiddleware",
+    "gateway.middleware.WebsiteSessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
