@@ -199,13 +199,28 @@ describe('owner dashboard', () => {
     expect(editor.querySelector<HTMLInputElement>('[name=name]')?.value).toBe('Draft');
   });
 
-  it('explains why a sixth achievement can fail even when some are hidden', async () => {
-    await signIn();
-    store.change('achievements', { identifier: 'win', name: 'Win', description: '', create: true });
+  it('updates the count and keeps the draft when the server rejects a sixth achievement', async () => {
+    await signIn([{ ...game, achievement_count: 4 }]);
+    const add = page.querySelector<HTMLButtonElement>('[aria-controls="achievement-editor"]')!;
+    add.click();
+    await component.whenStable();
+    const editor = page.querySelector<HTMLElement>('#achievement-editor')!;
+    for (const field of editor.querySelectorAll('input')) {
+      field.value = 'Draft';
+      field.dispatchEvent(new Event('input'));
+    }
+    const save = editor.querySelector<HTMLButtonElement>('.primary')!;
+    save.click();
     http
       .expectOne(url + '/achievements')
       .flush({ error: { code: 'achievement_limit' } }, { status: 400, statusText: 'Bad request' });
     await component.whenStable();
+    expect(page.querySelector('app-settings h2 .count')?.textContent).toBe('(5/5)');
+    expect(save.getAttribute('aria-disabled')).toBe('true');
+    expect(editor.querySelector<HTMLInputElement>('[name=name]')?.value).toBe('Draft');
+    save.click();
+    http.expectNone(url + '/achievements');
+    expect(page.querySelectorAll('[role=alert]')).toHaveLength(1);
     expect(page.querySelector('[role=alert]')?.textContent).toContain(
       '5 achievements, including hidden ones',
     );
@@ -214,6 +229,10 @@ describe('owner dashboard', () => {
     expect(page.querySelector('[role=alert]')?.textContent).toContain(
       'Ausgeblendete Erfolge zählen mit',
     );
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    editor.querySelector<HTMLButtonElement>('button[type=button]')!.click();
+    await component.whenStable();
+    expect(add.getAttribute('aria-disabled')).toBe('true');
   });
 
   it('keeps focus and draft text when a save times out, without submitting twice', async () => {

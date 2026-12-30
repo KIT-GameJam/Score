@@ -169,6 +169,11 @@ export class DashboardStore {
         next: onSuccess,
         error: (e: HttpErrorResponse) => {
           const error = e.status === 0 && section !== 'load' ? 'unconfirmed' : errorCode(e);
+          if (section === 'achievements' && error === 'achievement_limit') {
+            // Another tab filled the last slot. Keep the editor and its draft.
+            const game = this.current();
+            if (game) this.replace({ ...game, achievement_count: game.achievement_limit });
+          }
           if (section === 'settings' && error === 'board_not_empty') {
             // A score arrived after the form loaded. Keep the title draft and
             // show the server's locked values without replaying the save.

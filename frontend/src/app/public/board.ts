@@ -199,6 +199,8 @@ export class Board implements OnChanges {
         takeUntilDestroyed(),
       )
       .subscribe((value) => {
+        // The board stays mounted while a lazy destination loads.
+        if (this.router.currentNavigation()) return;
         void this.router.navigate([], {
           relativeTo: this.route,
           queryParams: { q: value.trim() || null },
