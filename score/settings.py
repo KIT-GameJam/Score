@@ -17,6 +17,8 @@ if DEBUG:
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
             "NAME": BASE_DIR / "db.sqlite3",
+            # Wait for the writer at BEGIN instead of upgrading a read lock.
+            "OPTIONS": {"transaction_mode": "IMMEDIATE"},
         }
     }
 else:

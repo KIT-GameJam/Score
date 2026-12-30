@@ -25,6 +25,13 @@ Replace the example names and IP address throughout this guide.
 
 ## 2. Check the server
 
+Choose a Linux server with **at least 2 logical CPUs and 2 GiB of RAM**.
+Leave at least 1 GiB free for the Angular build. For an event with up to
+500 simultaneous viewers, start with **4 logical CPUs and 4 GiB of RAM**
+and [test the expected traffic](../tests/load/README.md) before the jam.
+Allow disk space for the database, a second copy during recovery and
+Docker's build cache.
+
 From your computer, connect using the SSH details from your provider,
 for example `ssh organizer@192.0.2.42`. Run the remaining commands in
 **Bash on the server**.
@@ -42,12 +49,17 @@ Check the setup and whether the web ports are free.
 
 ```bash
 python3 --version
+nproc
+free -h
+df -h .
 docker info
 docker compose version
 sudo ss -ltnp '( sport = :80 or sport = :443 )'
 ```
 
 - Use Python 3.10 or newer.
+- Check the CPU count and the **available** memory column. If memory
+  is tight, stop other builds before starting Score.
 - Both Docker commands should succeed with your setup account. For permission
   errors, check [Docker access](https://docs.docker.com/engine/install/linux-postinstall/).
 - The last command should print only a header. If you see a service,

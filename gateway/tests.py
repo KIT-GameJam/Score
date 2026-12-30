@@ -14,6 +14,14 @@ class HostRoutingTests(TestCase):
         self.assertEqual(response.status_code, 404)
 
     def test_admin_is_website_only(self):
+        response = self.client.get("/admin", secure=True, HTTP_HOST=settings.SITE_HOST)
+        self.assertEqual((response.status_code, response.url), (301, "/admin/"))
+        self.assertEqual(
+            self.client.get(
+                "/admin", secure=True, HTTP_HOST=settings.API_HOST
+            ).status_code,
+            404,
+        )
         for host, expected in [(settings.SITE_HOST, 302), (settings.API_HOST, 404)]:
             with self.subTest(host=host):
                 response = self.client.get("/admin/", secure=True, HTTP_HOST=host)
