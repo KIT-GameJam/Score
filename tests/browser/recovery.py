@@ -93,11 +93,16 @@ def check_recovery(compose, django):
         "migrate",
         "--check",
     )
+    sessions = "SELECT count(*) FROM django_session"
+    assert int(sql("score_restore", sessions)) > 0
+    sql("score_restore", "DELETE FROM django_session")
     sql(
         "postgres",
         "BEGIN; ALTER DATABASE score RENAME TO score_before_restore; "
         "ALTER DATABASE score_restore RENAME TO score; COMMIT;",
     )
+    assert sql("score", sessions) == "0"
+    assert int(sql("score_before_restore", sessions)) > 0
     assert sql("score_before_restore", "SELECT count(*) FROM after_backup") == "0"
     assert sql("score", "SELECT to_regclass('public.after_backup')") == ""
     compose("up", "--wait", "--wait-timeout", "120", "app")

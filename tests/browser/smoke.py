@@ -15,8 +15,13 @@ ROOT = Path(__file__).resolve().parents[2]
 SEED = """
 import json
 import secrets
+from django.contrib.sessions.backends.db import SessionStore
 from jams import services
 from jams.models import Jam, User
+# Recovery must clear a session that survived until backup.
+session = SessionStore()
+session["before_backup"] = True
+session.save()
 user = User.objects.create_user(username="tester")
 password = secrets.token_urlsafe(32)
 User.objects.create_superuser(username="organizer", password=password)
