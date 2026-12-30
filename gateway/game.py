@@ -23,7 +23,7 @@ class GameAuth(APIKeyHeader):
 
     @transaction.atomic
     def authenticate(self, request, key):
-        # Serialize just this key's counter across processes and workers.
+        # The current key holds its game and environment's shared counter.
         credential = services.resolve_key(key, lock=True)
         if credential is None:
             return None
@@ -85,22 +85,28 @@ def player(request, name: str):
 
 @api.post("/player/confirm")
 def confirm(request, data: PlayerInput):
-    return services.confirm(*scope(request), data.name)
+    return services.confirm(*scope(request), data.name, key=request.auth)
 
 
 @api.post("/progress")
 def progress(request, data: ProgressInput):
-    return services.submit_progress(*scope(request), data.name, data.progress)
+    return services.submit_progress(
+        *scope(request), data.name, data.progress, key=request.auth
+    )
 
 
 @api.post("/highscore")
 def highscore(request, data: HighScoreInput):
-    return services.submit_highscore(*scope(request), data.name, data.value)
+    return services.submit_highscore(
+        *scope(request), data.name, data.value, key=request.auth
+    )
 
 
 @api.post("/achievement")
 def achievement(request, data: AchievementInput):
-    return services.unlock(*scope(request), data.name, data.achievement)
+    return services.unlock(
+        *scope(request), data.name, data.achievement, key=request.auth
+    )
 
 
 @api.get("/achievements")

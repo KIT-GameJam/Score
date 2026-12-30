@@ -1,3 +1,5 @@
+import unicodedata
+
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
@@ -6,6 +8,26 @@ from django.db import models
 from django.db.models import Q
 
 from .units import MAX_SCORE, UNITS, Direction, unit_choices
+
+BIDI_CONTROLS = (
+    "\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
+)
+BLANK_GLYPHS = "\u115f\u1160\u2800\u3164\uffa0"
+
+
+def validate_title(value):
+    # Keep international names and emoji sequences, including their joiners.
+    # Ignore blank glyphs that Unicode classifies as letters or symbols.
+    if not value:
+        return
+    if any(
+        unicodedata.category(c) in {"Cc", "Cs"} or c in BIDI_CONTROLS for c in value
+    ) or not any(
+        unicodedata.category(c)[0] in "LNPS" and c not in BLANK_GLYPHS for c in value
+    ):
+        raise ValidationError(
+            "Enter a visible title without control characters.", code="invalid_input"
+        )
 
 
 class User(AbstractUser):
@@ -35,6 +57,9 @@ class Moderated(models.Model):
 class Jam(Moderated):
     name = models.CharField(max_length=120)
 
+    def clean(self):
+        validate_title(self.name)
+
     def __str__(self):
         return self.name
 
@@ -62,6 +87,9 @@ class Game(Moderated):
             ),
         ]
 
+    def clean(self):
+        validate_title(self.title)
+
     def __str__(self):
         return self.title
 
@@ -70,6 +98,7 @@ class KeyQuerySet(models.QuerySet):
     def active(self):
         return self.filter(
             revoked_at__isnull=True,
+            game__owner__is_active=True,
             game__removed_at__isnull=True,
             game__jam__removed_at__isnull=True,
         )

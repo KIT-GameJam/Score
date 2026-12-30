@@ -1,4 +1,5 @@
 from unittest import skipUnless
+from unittest.mock import patch
 
 from django.core.exceptions import ValidationError
 from django.db import connection
@@ -7,7 +8,9 @@ from django.test import TransactionTestCase
 from jams.models import GameKey, Jam, Participation, Player, Unlock, User
 from jams.queries import standings
 from jams.services import (
+    PlayerLimit,
     configure_game,
+    confirm,
     lookup,
     register_game,
     resolve_key,
@@ -70,3 +73,27 @@ class ConcurrentWrites(TransactionTestCase):
         keys = race(lambda _: rotate_key(self.owner, self.game, PROD), 1, 2)
         self.assertEqual(GameKey.objects.active().count(), 1)
         self.assertEqual(sum(resolve_key(k) is not None for k in keys), 1)
+
+    @patch("jams.services.MAX_PLAYERS", 1)
+    @patch("jams.services.MAX_ACHIEVEMENTS", 1)
+    def test_two_writers_compete_for_the_last_slot(self):
+        def play(name):
+            try:
+                confirm(self.game, PROD, name)
+            except PlayerLimit:
+                return "full"
+            return "played"
+
+        def define(identifier):
+            try:
+                save_achievement(self.owner, self.game, identifier, "Won")
+            except ValidationError as exc:
+                return exc.code
+            return "created"
+
+        self.assertCountEqual(race(play, "Sam", "Ada"), ["played", "full"])
+        self.assertEqual(Player.objects.count(), 1)
+        self.assertCountEqual(
+            race(define, "one", "two"), ["created", "achievement_limit"]
+        )
+        self.assertEqual(self.game.achievements.count(), 1)

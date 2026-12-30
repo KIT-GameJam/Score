@@ -131,11 +131,14 @@ Presentation mode, external game links and screenshots are out of scope.
 One group of administrators manages all jams. Administrators can create jams,
 audit all records, remove entries for moderation and reset a game's results.
 Use soft deletion and an audit log so administrators can reverse removals
-and resets. Administrators can export data in CSV and JSON.
+and resets. Undoing a high-score reset restores missing personal bests
+and keeps newer scores. A full reset can only be undone as a whole.
+Administrators can export data in CSV and JSON.
 
 ## Hosting and scale
 
 Score will run on a public server with separate domains for the website
 (including the dashboard) and the API. Domain names are still open. Linux
 and Docker Compose are acceptable deployment options. The expected scale
-is up to 40 games.
+is up to 40 games. Each game supports up to five achievements and 1,000
+distinct player names per environment.

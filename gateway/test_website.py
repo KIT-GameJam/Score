@@ -173,6 +173,31 @@ class DashboardTests(WebsiteCase):
             [renamed],
         )
 
+    def test_five_definitions_per_game_including_hidden_ones(self):
+        self.login(self.owner)
+        path = self.root + "/achievements"
+        data = {"create": True, "name": "Win"}
+        for i in range(5):
+            self.assertEqual(
+                self.post(path, {**data, "identifier": str(i)}).status_code, 200
+            )
+        self.game.achievements.filter(identifier="1").update(removed_at=timezone.now())
+        games = self.get("/api/dashboard").json()["games"]
+        owned = next(g for g in games if g["id"] == self.game.pk)
+        self.assertEqual(owned["achievement_count"], owned["achievement_limit"])
+        self.assertEqual(owned["achievement_limit"], 5)
+        self.assertEqual(len(owned["achievements"]), 4)
+        response = self.post(path, {**data, "identifier": "six"})
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["error"]["code"], "achievement_limit")
+        self.assertEqual(self.game.achievements.count(), 5)
+        self.assertEqual(
+            self.post(
+                path, {"identifier": "0", "name": "Changed", "create": False}
+            ).status_code,
+            200,
+        )
+
     def test_owner_resets_are_development_only(self):
         self.login(self.owner)
         services.save_achievement(self.owner, self.game, "one", "One")
@@ -192,9 +217,13 @@ class DashboardTests(WebsiteCase):
         )
         self.assertEqual(services.lookup(self.game, DEV, "sam")["progress"], 50)
         self.assertIsNone(services.lookup(self.game, DEV, "sam")["highscore"])
+        conflict = self.post(self.root + "/settings", config)
+        self.assertEqual(conflict.status_code, 400)
+        rejected = conflict.json()
+        self.assertEqual(rejected["error"]["code"], "board_not_empty")
+        self.assertTrue(rejected["board_locked"])
         self.assertEqual(
-            self.post(self.root + "/settings", config).json()["error"]["code"],
-            "board_not_empty",
+            (rejected["unit"], rejected["direction"]), ("points", "higher")
         )
         self.assertEqual(
             self.post(reset, {"scope": "full", "environment": DEV}).status_code, 200
@@ -215,6 +244,48 @@ class PublicTests(WebsiteCase):
         services.unlock(self.game, DEV, "Private", "beat")
         services.submit_highscore(self.game, DEV, "Private", 1)
         services.submit_progress(self.elsewhere, PROD, "Sam", 99)
+
+    def test_paged_standings_and_name_search_keep_global_ranks(self):
+        people = Player.objects.bulk_create(
+            Player(jam=self.jam, name=f"P{i:03}", environment=PROD) for i in range(105)
+        )
+        # A tie for 100th spans two pages. Time is lower-is-better here.
+        Participation.objects.bulk_create(
+            Participation(
+                game=self.game,
+                player=player,
+                progress=max(100 - i, 1),
+                highscore=min(i, 99),
+            )
+            for i, player in enumerate(people)
+        )
+        for path, field in ((self.jam_url, "standings"), (self.game_url, "entries")):
+            with self.subTest(path=path):
+                first = self.get(path).json()
+                self.assertEqual((len(first[field]), first["total"]), (100, 105))
+                self.assertEqual(first[field][-1]["rank"], 100)
+                last = self.get(path + "?page=2").json()
+                self.assertEqual((len(last[field]), last["total"]), (5, 105))
+                self.assertEqual(last[field][0]["name"], "P100")
+                self.assertEqual(last[field][0]["rank"], 100)
+                search = self.get(path + "?q=p10").json()
+                self.assertEqual(search[field], last[field])
+                self.assertEqual(search["total"], 5)
+                for params, total in (("q=P10&page=2", 5), ("page=3", 105), ("q=ß", 0)):
+                    empty = self.get(path + "?" + params).json()
+                    self.assertEqual((empty[field], empty["total"]), ([], total))
+                for page in ("-1", "0", "999999999999999999999", "bad"):
+                    self.assertEqual(self.get(path + "?page=" + page).status_code, 400)
+
+    def test_titles_sorted_without_case_or_diacritics(self):
+        for game, title in ((self.game, "zebra"), (self.second, "Äpfel")):
+            game.title = title
+            game.save(update_fields=["title"])
+            services.confirm(game, PROD, "Sam")
+        for url in (self.jam_url, self.player_url + "SAM"):
+            self.assertEqual(
+                [g["title"] for g in self.get(url).json()["games"]], ["Äpfel", "zebra"]
+            )
 
     def test_jam_registration_link_reflects_only_the_current_owner(self):
         response = self.get(self.jam_url)

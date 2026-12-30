@@ -37,6 +37,12 @@ participation in the same transaction. Both paths count the name once in
 that game's achievement statistics. Failed writes leave no new player or
 participation record.
 
+Each game accepts **1,000 distinct names per environment**. The first
+confirmation or result uses one slot. Lookups are free. A player can keep
+playing when the game is full. Moderation and resets preserve the name's
+slot so that returning players and restored results cannot exceed the limit.
+Other games in the same jam have their own slots.
+
 ## Acceptance checks
 
 - [ ] `A01` and 32 ASCII digits pass. `AB`, `A_B`, `A B`, `ÉVA` and a 33-character name fail.
@@ -48,3 +54,4 @@ participation record.
 - [ ] An invalid first submission leaves an unused name unknown and does not change rarity.
 - [ ] Confirmation in another game changes only the jam-wide existence flag for this game.
 - [ ] Reusing a name shares its results within the same jam and environment. Other jams and development data remain independent.
+- [ ] Once a game has 1,000 names, the next new name gets `player_limit`. Existing names can still play. No unused jam name is created by a rejected write.

@@ -171,11 +171,16 @@ retain their rank across page boundaries.
 
 ### Limits and errors
 
-Each game key has a shared budget of 600 requests in a 60-second window
-starting with its first authenticated request. Preflight requests are free.
+Each game gets 600 requests per environment in a 60-second window
+starting with its first authenticated request. Replacing a key or revoking
+it and creating another keeps the current count. Preflight requests are free.
 The counter is shared across workers in PostgreSQL. JSON bodies are limited
 to 4 KiB. Browser games can read the response body and `Retry-After` across
 origins. Omit cookies and avoid storing keys in the query string.
+
+Each game can have up to [five achievements](03-scoring.md#achievements)
+and [1,000 player names per environment](02-players.md#lookup-and-confirmation).
+If a game is full, existing players can continue to submit results.
 
 Use the following envelope for game API errors. Clients branch on the
 stable code. Treat the message as diagnostic text.
@@ -189,6 +194,7 @@ stable code. Treat the message as diagnostic text.
 | 400 | `invalid_input` | Correct the input or unknown achievement ID |
 | 401 | `invalid_key` | Check the game key |
 | 403 | `name_unavailable` | Offer a different name |
+| 403 | `player_limit` | Continue playing without saving a new name |
 | 404 | `not_found` | Check the URL |
 | 405 | `method_not_allowed` | Check the HTTP method |
 | 413 | `body_too_large` | Reduce request size |

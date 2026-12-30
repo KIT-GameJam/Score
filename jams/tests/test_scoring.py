@@ -111,7 +111,7 @@ class ScoreTests(JamCase):
         submit_progress(self.game, DEV, "alex", 100)
         submit_progress(self.elsewhere, PROD, "alex", 100)
         self.assertEqual(
-            standings(self.jam, PROD),
+            list(standings(self.jam, PROD)),
             [
                 {"name": "ALEX", "total": 110, "rank": 1},
                 {"name": "SAM", "total": 90, "rank": 2},
@@ -236,7 +236,7 @@ class AchievementTests(JamCase):
             with self.subTest(model=model.__name__):
                 model.objects.update(removed_at=timezone.now())
                 self.assertFalse(Unlock.objects.active().exists())
-                self.assertEqual(standings(self.jam, PROD), [])
+                self.assertEqual(list(standings(self.jam, PROD)), [])
                 self.assertEqual(leaderboard(self.game, PROD)["total"], 0)
                 if model in (Jam, Game):
                     self.assertIsNone(resolve_key(key))

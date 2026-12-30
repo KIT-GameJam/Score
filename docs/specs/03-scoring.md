@@ -52,9 +52,10 @@ when the setting is shared. Keep participation, progress and unlocks intact.
 
 ## Achievements
 
-Each game defines achievements with a stable developer-supplied identifier
+Each game can define **five achievements** with a stable developer-supplied identifier
 such as `first_win`, a display name and a description. An unlock is
-boolean and permanent under normal play. Rarity is shown as the percentage
+boolean and permanent under normal play. A removed definition still occupies
+a slot so an administrator can restore it. Rarity is shown as the percentage
 of distinct confirmed names in this game that unlocked the achievement.
 With no confirmed players, display an unavailable value rather than divide
 by zero.

@@ -1,5 +1,8 @@
 """Public production reads. Only the registration action varies by session."""
 
+import unicodedata
+
+from django.core.exceptions import ValidationError
 from django.db.models import Count, Prefetch
 from django.http import Http404
 from django.shortcuts import get_object_or_404
@@ -9,6 +12,18 @@ from jams import queries, services
 from jams.models import Environment, Game, Jam, Participation, Unlock
 
 router = Router(auth=None)
+PAGE_SIZE = 100
+
+
+def page_offset(page):
+    if not 1 <= page < 2**53:
+        raise ValidationError("Invalid page number.")
+    return (page - 1) * PAGE_SIZE
+
+
+def title_order(game):
+    title = unicodedata.normalize("NFKD", game.title.casefold())
+    return "".join(c for c in title if not unicodedata.combining(c)), game.pk
 
 
 def jam_info(jam):
@@ -57,8 +72,11 @@ def jams(request):
 
 
 @router.get("/jams/{jam_id}")
-def jam_detail(request, jam_id: int):
+def jam_detail(request, jam_id: int, page: int = 1, q: str = ""):
     jam = get_object_or_404(Jam.objects.active(), pk=jam_id)
+    rows, total = queries.board_page(
+        queries.standings(jam, Environment.PRODUCTION), PAGE_SIZE, page_offset(page), q
+    )
     players = dict(
         production()
         .filter(game__jam=jam)
@@ -74,20 +92,23 @@ def jam_detail(request, jam_id: int):
                 "title": game.title,
                 "player_count": players.get(game.pk, 0),
             }
-            for game in jam.games.active().order_by("title", "pk")
+            for game in sorted(jam.games.active(), key=title_order)
         ],
-        "standings": queries.standings(jam, Environment.PRODUCTION),
+        "standings": rows,
+        "total": total,
     }
 
 
 @router.get("/games/{game_id}")
-def game_detail(request, game_id: int):
+def game_detail(request, game_id: int, page: int = 1, q: str = ""):
     game = get_object_or_404(Game.objects.active().select_related("jam"), pk=game_id)
     return {
         "id": game.pk,
         "title": game.title,
         "jam": jam_info(game.jam),
-        **queries.leaderboard(game, Environment.PRODUCTION, limit=None),
+        **queries.leaderboard(
+            game, Environment.PRODUCTION, PAGE_SIZE, page_offset(page), q=q
+        ),
         "achievements": queries.achievements(game, Environment.PRODUCTION),
     }
 
@@ -106,7 +127,6 @@ def player_detail(request, jam_id: int, name: str):
         .filter(player__jam=jam, player__name=name)
         .select_related("game")
         .prefetch_related(Prefetch("unlocks", queryset=unlocks, to_attr="earned"))
-        .order_by("game__title", "game_id")
     )
     if not results:
         raise Http404
@@ -131,6 +151,6 @@ def player_detail(request, jam_id: int, name: str):
                     for entry in item.earned
                 ],
             }
-            for item in results
+            for item in sorted(results, key=lambda row: title_order(row.game))
         ],
     }

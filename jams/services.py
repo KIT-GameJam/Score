@@ -17,12 +17,24 @@ from .models import (
     Participation,
     Player,
     Unlock,
+    validate_title,
 )
 from .units import MAX_SCORE, UNITS, Direction
+
+MAX_ACHIEVEMENTS = 5
+MAX_PLAYERS = 1000
 
 
 class NameUnavailable(PermissionDenied):
     """A moderated name remains reserved until restored."""
+
+
+class PlayerLimit(PermissionDenied):
+    """This game has already accepted its maximum number of distinct names."""
+
+
+class InvalidKey(PermissionDenied):
+    """A game key ceased to be valid before a write obtained the game lock."""
 
 
 def _text(value, limit, required=True):
@@ -31,6 +43,8 @@ def _text(value, limit, required=True):
     value = value.strip()
     if len(value) > limit or (required and not value):
         raise ValidationError("Invalid text length.", code="invalid_input")
+    if required:
+        validate_title(value)
     return value
 
 
@@ -39,13 +53,17 @@ def _check_environment(environment):
         raise ValidationError("Unknown environment.", code="invalid_input")
 
 
-def _lock_game(game):
+def _lock_game(game, key=None):
     # One lock order for settings, submissions and resets. Refresh the unit
     # and direction in case configuration changed after key resolution.
     try:
-        return Game.objects.active().select_for_update(of=("self",)).get(pk=game.pk)
+        game = Game.objects.active().select_for_update(of=("self",)).get(pk=game.pk)
     except Game.DoesNotExist as exc:
         raise PermissionDenied from exc
+    # Recheck after acquiring the lock shared with revocation and rotation.
+    if key is not None and not game.keys.active().filter(pk=key.pk).exists():
+        raise InvalidKey
+    return game
 
 
 def _owned_game(actor, game):
@@ -89,6 +107,7 @@ def configure_game(actor, game, unit, direction=None, title=None):
         raise ValidationError(
             "Reset populated boards before changing units or direction.",
             code="board_not_empty",
+            params={"unit": game.unit, "direction": game.direction},
         )
     if title is not None:
         game.title = _text(title, 120)
@@ -124,6 +143,10 @@ def save_achievement(actor, game, identifier, name, description="", *, create=Tr
             raise ValidationError(
                 "Achievement identifier in use.", code="duplicate_achievement"
             )
+        if game.achievements.count() >= MAX_ACHIEVEMENTS:
+            raise ValidationError(
+                "A game can have up to five achievements.", code="achievement_limit"
+            )
         achievement = Achievement(game=game, identifier=identifier)
     else:
         achievement = _find_achievement(game, identifier)
@@ -150,13 +173,27 @@ def revoke_key(actor, game, environment):
 def rotate_key(actor, game, environment, *, replace=True):
     game = _owned_game(actor, game)
     _check_environment(environment)
-    current = game.keys.filter(environment=environment, revoked_at=None)
-    if not replace and current.exists():
-        raise ValidationError("An active key already exists.", code="key_exists")
-    current.update(revoked_at=timezone.now())
+    # Each environment's latest key carries its budget, even between
+    # revocation and reissue. Wait for any in-flight counter update first.
+    previous = (
+        game.keys.select_for_update()
+        .filter(environment=environment)
+        .order_by("-pk")
+        .first()
+    )
+    if previous and not previous.revoked_at:
+        if not replace:
+            raise ValidationError("An active key already exists.", code="key_exists")
+        previous.revoked_at = timezone.now()
+        previous.save(update_fields=["revoked_at"])
     raw = secrets.token_urlsafe(32)
     GameKey.objects.create(
-        game=game, environment=environment, prefix=raw[:8], digest=_digest(raw)
+        game=game,
+        environment=environment,
+        prefix=raw[:8],
+        digest=_digest(raw),
+        window_start=previous.window_start if previous else None,
+        requests=previous.requests if previous else 0,
     )
     return raw
 
@@ -212,24 +249,35 @@ def _participate(game, environment, name):
     )
     if player.removed_at:
         raise NameUnavailable
-    return Participation.objects.select_for_update().get_or_create(
+    entry, created = Participation.objects.select_for_update().get_or_create(
         player=player, game=game, removed_at=None
     )
+    # All callers hold the game lock. Count a returning name once, including
+    # after a reset, and roll back both inserts if the game is already full.
+    if created and (
+        game.participations.filter(player__environment=environment)
+        .values("player_id")
+        .distinct()
+        .count()
+        > MAX_PLAYERS
+    ):
+        raise PlayerLimit
+    return entry, created
 
 
 @transaction.atomic
-def confirm(game, environment, name):
-    participation, _ = _participate(_lock_game(game), environment, name)
+def confirm(game, environment, name, *, key=None):
+    participation, _ = _participate(_lock_game(game, key), environment, name)
     return _status(participation.player.name, participation)
 
 
 @transaction.atomic
-def submit_progress(game, environment, name, progress):
+def submit_progress(game, environment, name, progress, *, key=None):
     if type(progress) is not int or not 0 <= progress <= 100:
         raise ValidationError(
             "Progress must be an integer from 0 to 100.", code="invalid_input"
         )
-    entry, created = _participate(_lock_game(game), environment, name)
+    entry, created = _participate(_lock_game(game, key), environment, name)
     improved = progress > entry.progress
     if improved:
         entry.progress = progress
@@ -238,12 +286,12 @@ def submit_progress(game, environment, name, progress):
 
 
 @transaction.atomic
-def submit_highscore(game, environment, name, value):
+def submit_highscore(game, environment, name, value, *, key=None):
     if type(value) is not int or not -MAX_SCORE <= value <= MAX_SCORE:
         raise ValidationError(
             "High score must be a safe integer.", code="invalid_input"
         )
-    game = _lock_game(game)
+    game = _lock_game(game, key)
     entry, _ = _participate(game, environment, name)
     best = entry.highscore
     improved = best is None or (
@@ -256,8 +304,8 @@ def submit_highscore(game, environment, name, value):
 
 
 @transaction.atomic
-def unlock(game, environment, name, achievement):
-    game = _lock_game(game)
+def unlock(game, environment, name, achievement, *, key=None):
+    game = _lock_game(game, key)
     definition = _find_achievement(game, achievement)
     entry, _ = _participate(game, environment, name)
     _, created = Unlock.objects.get_or_create(
