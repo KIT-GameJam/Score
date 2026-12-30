@@ -28,14 +28,25 @@ from jams.models import (
 )
 from jams.services import rotate_key
 
-# Visible tabs, calls per second across all games, games already played per name.
+
+@dataclass(frozen=True)
+class Profile:
+    tabs: int
+    rate: int  # Game API calls per second across all games.
+    games_per_player: int
+    players: int = 500
+
+
 PROFILES = {
-    "normal": (60, 10, 10),
-    "busy": (300, 30, 10),
-    "peak": (500, 50, 10),
-    "burst": (300, 30, 10),
-    "crowd": (300, 30, 10),
-    "dense": (500, 50, 40),
+    "normal": Profile(60, 10, 10),
+    "busy": Profile(300, 30, 10),
+    "peak": Profile(500, 50, 10),
+    "burst": Profile(300, 30, 10),
+    "crowd": Profile(300, 30, 10),
+    "dense": Profile(500, 50, 40),
+    # Same 20,000 starting records as dense, with room to join more games.
+    "growing": Profile(500, 50, 20, players=1000),
+    "growing-300": Profile(300, 50, 20, players=1000),
 }
 SITE = "score.localhost"
 API = "api.localhost"
@@ -50,7 +61,7 @@ class Call:
     body: dict | None = None
 
 
-def seed(played):
+def seed(profile):
     if (settings.SITE_HOST, settings.API_HOST) != (SITE, API) or Jam.objects.exists():
         raise RuntimeError("Expected the fresh local test installation.")
     rng = random.Random(42)
@@ -67,7 +78,7 @@ def seed(played):
         )
     people = Player.objects.bulk_create(
         Player(jam=jam, environment=Environment.PRODUCTION, name=f"P{i:04}")
-        for i in range(500)
+        for i in range(profile.players)
     )
     entries = Participation.objects.bulk_create(
         Participation(
@@ -77,7 +88,7 @@ def seed(played):
             highscore=rng.randrange(1000),
         )
         for p in people
-        for g in rng.sample(list(keys), played)
+        for g in rng.sample(list(keys), profile.games_per_player)
     )
     wins = [entry for entry in entries if entry.progress >= 75]
     Unlock.objects.bulk_create(
@@ -175,7 +186,7 @@ def send(due, call, keys, tls):
 
 
 def drive(profile, seconds, jam, keys, names, tls):
-    tabs, rate, _ = PROFILES[profile]
+    tabs, rate = PROFILES[profile].tabs, PROFILES[profile].rate
     games = list(keys)
     rng = random.Random(123)
     pages = [public(i, jam, games, names) for i in range(tabs)]
@@ -352,17 +363,22 @@ def ranked(scores, field):
 
 
 def verify(jam, keys, tls, best, earned):
-    def check_pages(kind, path, field, expected):
+    def check_pages(kind, path, field, expected, player_counts=None):
         size = 100
         for offset in range(0, max(1, len(expected)), size):
             page = offset // size + 1
-            status, body = fetch(Call(kind, f"{path}?page={page}"), keys, tls)
+            # Verify the same bare first-page URL that the timed tabs used.
+            url = path if page == 1 else f"{path}?page={page}"
+            status, body = fetch(Call(kind, url), keys, tls)
             assert status == 200, f"Could not read {path} page {page}: {status}"
             assert body["total"] == len(expected), f"Incorrect count for {path}"
             assert body[field] == expected[offset : offset + size], (
                 f"Incorrect rankings for {path} page {page}"
             )
-        return body
+            if player_counts is not None:
+                assert {
+                    g["id"]: g["player_count"] for g in body["games"]
+                } == player_counts, f"Incorrect player counts for {path} page {page}"
 
     rows = Participation.objects.values_list(
         "game_id", "player__name", "progress", "highscore"
@@ -380,10 +396,9 @@ def verify(jam, keys, tls, best, earned):
         counts[game] += 1
         if highscore is not None:
             boards[game][name] = highscore
-    board = check_pages(
-        "jam", f"/api/jams/{jam}", "standings", list(ranked(totals, "total"))
+    check_pages(
+        "jam", f"/api/jams/{jam}", "standings", list(ranked(totals, "total")), counts
     )
-    assert {g["id"]: g["player_count"] for g in board["games"]} == counts
     for game in keys:
         check_pages(
             "game", f"/api/games/{game}", "entries", list(ranked(boards[game], "value"))
@@ -423,10 +438,11 @@ def race(jam, keys, tls):
 
 def run(profile, seconds):
     tls = ssl.create_default_context(cadata=os.environ["LOAD_CA"])
-    tabs, rate, played = PROFILES[profile]
-    jam, keys, names, best, earned = seed(played)
+    config = PROFILES[profile]
+    jam, keys, names, best, earned = seed(config)
     print(
-        f"{profile}: {tabs} tabs, {rate} API calls/s, {len(best)} initial participations, {seconds}s"
+        f"{profile}: {config.tabs} tabs, {config.rate} API calls/s, "
+        f"{len(best)} initial participations, {seconds}s"
     )
     verify(jam, keys, tls, best, earned)
     # The worker threads use their own connections. Reconnect for the final

@@ -73,7 +73,17 @@ def report_cpu(compose, seconds):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "profile", choices=["normal", "busy", "peak", "burst", "crowd", "dense"]
+        "profile",
+        choices=[
+            "normal",
+            "busy",
+            "peak",
+            "burst",
+            "crowd",
+            "dense",
+            "growing",
+            "growing-300",
+        ],
     )
     parser.add_argument("--seconds", type=int, default=60, help="Multiple of 3")
     parser.add_argument(
