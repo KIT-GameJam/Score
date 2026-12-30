@@ -30,6 +30,12 @@ jobs:
           ruff check .
           ruff format --check .
           python scripts/check_docs.py
+      - name: Compile the generated clients and run offline engine checks
+        run: |
+          curl -fsSL --retry 3 'https://github.com/godotengine/godot-builds/releases/download/4.5.1-stable/Godot_v4.5.1-stable_linux.x86_64.zip' -o "$RUNNER_TEMP/godot.zip"
+          echo "02ec53d1cc7dbb9cc6355393c61b9ab43d1244751a124f10248a4802830788cd  $RUNNER_TEMP/godot.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
+          SCORE_GODOT="$RUNNER_TEMP/Godot_v4.5.1-stable_linux.x86_64" python -m integrations.check_clients
       - name: Configure a fresh installation and rerun setup
         id: setup
         run: |
@@ -58,7 +64,7 @@ jobs:
           docker compose exec -T app python manage.py check --deploy --fail-level WARNING
           docker compose exec -T app python manage.py makemigrations --check --dry-run
           docker compose exec -T app python manage.py test --noinput
-      - name: Test cross-origin games, public standings and dashboard in Chromium
+      - name: Test games and dashboard in Chromium, proxy failures and database recovery
         run: |
           python -m pip install -r tests/browser/requirements.txt
           python -m playwright install --with-deps chromium --only-shell

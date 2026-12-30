@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
+from recovery import check_recovery
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -41,6 +42,15 @@ from jams.models import GameKey
 GameKey.objects.filter(environment="development").update(
     window_start=timezone.now(), requests=settings.GAME_REQUESTS_PER_MINUTE
 )
+"""
+
+MORE_PLAYERS = """
+from jams.models import Game, Participation, Player
+game = Game.objects.get(title="Orbit")
+people = Player.objects.bulk_create(
+    Player(jam=game.jam, name=f"P{i:03}", environment="production") for i in range(100)
+)
+Participation.objects.bulk_create(Participation(game=game, player=p) for p in people)
 """
 
 
@@ -406,6 +416,73 @@ def check_integrations(page, api, credential):
     expect(integration.get_by_role("radio", name="Python")).to_be_checked()
 
 
+def check_key_dialog(page):
+    dialog = page.get_by_role("dialog")
+    key = dialog.locator("code").inner_text()
+    assert len(key) == 43
+    dashboard = page.url
+    page.keyboard.press("Escape")
+    page.mouse.click(5, 5)
+    expect(dialog).to_be_visible()
+    page.evaluate("""() => new Promise(resolve => {
+        addEventListener('popstate', () => resolve(), {once: true});
+        history.back();
+    })""")
+    expect(page).to_have_url(dashboard)
+    expect(dialog).to_be_visible()
+    with page.expect_event("dialog") as prompt:
+        page.evaluate("() => { setTimeout(() => location.reload(), 0) }")
+    prompt.value.dismiss()
+    assert prompt.value.type == "beforeunload"
+    assert dialog.locator("code").inner_text() == key
+    dialog.get_by_role("button", name="Close").click()
+    expect(page.get_by_role("button", name="Replace key · Development")).to_be_focused()
+    return key
+
+
+def check_pages(page, port, seed):
+    page.goto(f"https://score.localhost:{port}/jams/{seed['jam']}")
+    board = page.locator("app-board")
+    expect(board.locator("tbody tr")).to_have_count(100)
+    board.locator('a[rel="next"]').first.click()
+    expect(board.locator("tbody tr")).to_have_count(5)
+    assert "?page=2" in page.url
+    field = board.get_by_role("searchbox")
+    field.fill("p099")
+    expect(board.locator("tbody tr")).to_have_count(1)
+    expect(board.locator("[data-rank]")).to_have_text("6")
+    expect(field).to_be_focused()
+    field.clear()
+    expect(board.locator("tbody tr")).to_have_count(100)
+    player = board.get_by_role("link", name="P075", exact=True)
+    player.scroll_into_view_if_needed()
+    scroll = page.evaluate("scrollY")
+    assert scroll > 1000
+    player.click()
+    expect(page.get_by_role("heading", name="P075")).to_be_visible()
+    page.go_back()
+    expect(player).to_be_in_viewport()
+    print(
+        "Pagination, search across pages, global ranks and scroll restoration passed."
+    )
+
+
+def check_old_tab(context, port):
+    page = context.new_page()
+    site = f"https://score.localhost:{port}"
+    page.goto(site)
+    dashboard = page.get_by_role("link", name="Dashboard", exact=True)
+    expect(dashboard).to_be_visible()
+    # A previous build's chunk disappears while an already-open tab is idle.
+    page.route("**/chunk-*.js", lambda route: route.fulfill(status=404), times=1)
+    with page.expect_request(lambda request: request.is_navigation_request()):
+        dashboard.click()
+    expect(page).to_have_url(site + "/dashboard")
+    expect(page.locator("main")).to_contain_text("Sign-in is currently unavailable")
+    page.close()
+    print("Dashboard recovered from a missing route bundle after redeploy.")
+
+
 def check_site(page, port, seed):
     site = f"https://score.localhost:{port}"
     api = f"https://api.localhost:{port}"
@@ -413,6 +490,20 @@ def check_site(page, port, seed):
         assert page.request.get(site + path).status == 404
     for path in ("/", "/admin/", "/api/session", "/auth/login"):
         assert page.request.get(api + path).status == 404
+    for path in ("/missing.js", "/old.css", "/icons/missing.svg"):
+        assert page.request.get(site + path).status == 404, path
+    assert page.request.get(site + "/docs/api?client=python").status == 200
+    assert page.request.get(site + "/admin", max_redirects=0).status == 301
+    assert "alt-svc" not in page.request.get(site).headers
+    assert page.request.post(site + "/admin/login/", data="a" * 131073).status == 413
+    rejected = page.request.post(
+        api + "/v1/progress",
+        headers={"Content-Type": "application/json", "Origin": site},
+        data=" " * 4097,
+    )
+    assert rejected.status == 413
+    assert rejected.headers["access-control-allow-origin"] == "*"
+    assert rejected.json()["error"]["code"] == "body_too_large"
 
     errors = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
@@ -436,6 +527,8 @@ def check_site(page, port, seed):
     # A real production write in this disposable database should be visible
     # on the existing page after the next poll. Development never appears.
     page.get_by_role("searchbox").fill("nova")
+    # Wait for the search request so it cannot make the poll check pass.
+    expect(board).to_contain_text("No matching names")
     reply = page.request.post(
         api + "/v1/progress",
         headers={"X-API-Key": seed["public"]},
@@ -505,6 +598,7 @@ def check_site(page, port, seed):
     expect(page.locator('select[name="direction"]')).to_have_value("lower")
     page.get_by_role("button", name="Save changes").click()
     expect(page.get_by_text("Changes saved.")).to_be_visible()
+    expect(page.get_by_role("button", name="Save changes")).to_be_focused()
     expect(page.locator('select[name="unit"]')).to_have_value("time_ms")
     expect(page.locator('select[name="direction"]')).to_have_value("lower")
     add = page.get_by_role("button", name="Add achievement")
@@ -515,6 +609,7 @@ def check_site(page, port, seed):
     page.locator('input[name="name"]').fill("First win")
     editor.get_by_role("button", name="Save achievement").click()
     expect(page.get_by_role("heading", name="First win")).to_be_visible()
+    expect(page.locator("app-settings h2 .count")).to_have_text("(1/5)")
     expect(add).to_be_focused()
     screenshot(page, "dashboard")
     mode.click()
@@ -538,10 +633,7 @@ def check_site(page, port, seed):
     stale_create = stale.get_by_role("button", name="Create key · Development")
     expect(stale_create).to_be_visible()
     page.get_by_role("button", name="Create key · Development").click()
-    dialog = page.get_by_role("dialog")
-    credential = dialog.locator("code").inner_text()
-    assert len(credential) == 43
-    dialog.get_by_role("button", name="Close").click()
+    credential = check_key_dialog(page)
     stale_create.click()
     expect(stale.get_by_role("alert")).to_contain_text("A key already exists")
     expect(stale.get_by_role("dialog")).to_have_count(0)
@@ -562,6 +654,67 @@ def check_site(page, port, seed):
     )
 
 
+def check_proxy_limits(compose):
+    # Validate the adapted handlers. A body cap alone still streams the
+    # first bytes to a worker while the client is sending the rest.
+    config = json.loads(
+        compose(
+            "exec",
+            "-T",
+            "proxy",
+            "caddy",
+            "adapt",
+            "--config",
+            "/etc/caddy/Caddyfile",
+            capture=True,
+        )
+    )
+
+    def handlers(node):
+        if isinstance(node, dict):
+            if "handler" in node:
+                yield node
+            for value in node.values():
+                yield from handlers(value)
+        elif isinstance(node, list):
+            for item in node:
+                yield from handlers(item)
+
+    (server,) = config["apps"]["http"]["servers"].values()
+    assert 0 < server["read_header_timeout"] <= 5_000_000_000
+    assert 0 < server["read_timeout"] <= 10_000_000_000
+    assert len(server["routes"]) == 2
+    for route in server["routes"]:
+        items = list(handlers(route))
+        (limit,) = [h["max_size"] for h in items if h["handler"] == "request_body"]
+        (proxy,) = [h for h in items if h["handler"] == "reverse_proxy"]
+        assert 0 < limit < proxy["request_buffers"] <= 256 * 1024
+        # Gunicorn closes an idle connection after ten seconds.
+        assert 0 < proxy["transport"]["keep_alive"]["idle_timeout"] < 10_000_000_000
+
+
+def check_proxy_errors(compose, page, port):
+    # Check both reverse proxies while the backend is offline.
+    compose("stop", "app")
+    marker = "private" + secrets.token_hex(8)
+    for host, path in (
+        ("score", "/auth/callback?code=" + marker + "&state=" + marker),
+        ("api", "/v1/player?name=" + marker),
+    ):
+        response = page.request.get(
+            f"https://{host}.localhost:{port}{path}",
+            headers={"X-API-Key": marker, "Referer": "https://example.org/?" + marker},
+        )
+        assert response.status == 502
+    logs = compose("logs", "--no-color", "proxy", capture=True)
+    for host in ("score.localhost", "api.localhost"):
+        assert any(
+            host in line and '"status":502' in line for line in logs.splitlines()
+        )
+    assert marker not in logs, "Private request data in proxy error logs"
+    print("Proxy failure logs omit headers and request URLs.")
+
+
 def main():
     project = "score-browser-" + secrets.token_hex(6)
     env = dict(
@@ -573,7 +726,7 @@ def main():
         ITCH_CLIENT_ID="",
     )
 
-    def compose(*args, capture=False, script=None, check=True):
+    def compose(*args, capture=False, script=None, check=True, binary=False):
         command = [
             "docker",
             "compose",
@@ -593,7 +746,7 @@ def main():
             cwd=ROOT,
             env=env,
             input=script,
-            text=True,
+            text=not binary,
             stdout=subprocess.PIPE if capture else None,
         ).stdout
 
@@ -614,6 +767,7 @@ def main():
 
     try:
         compose("up", "--build", "--wait", "--wait-timeout", "180", "proxy")
+        check_proxy_limits(compose)
         port = int(
             compose("port", "proxy", "443", capture=True).strip().rsplit(":", 1)[1]
         )
@@ -627,8 +781,14 @@ def main():
             page = context.new_page()
             check_game(page, port, seed["key"], lambda: django(EXHAUST))
             check_site(page, port, seed)
+            django(MORE_PLAYERS)
+            check_pages(page, port, seed)
+            check_old_tab(context, port)
+            page.goto("about:blank")
+            check_proxy_errors(compose, page, port)
             context.close()
             browser.close()
+        check_recovery(compose, django)
     except Exception:
         # CI's other stack uses a different project and has no browser traffic.
         compose("ps", "-a", check=False)
